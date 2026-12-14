@@ -32,5 +32,5 @@
 ## Notes
 
 - Interception ドライバ（FR-022）は利用者が導入する外部依存としてのみ言及しており、実装方式の記述ではない。
-- [NEEDS CLARIFICATION] 3 件は 2026-12-14 の Clarifications セッションで解消済み（FR-008、FR-009、Assumptions）。
+- [NEEDS CLARIFICATION] 3 件は 2026-12-14 の Clarifications セッションで解消済み（変換の有効条件 FR-009、出力方式 FR-008、Assumptions）。
 - 全項目合格。`/speckit-clarify`（任意）または `/speckit-plan` に進める。
