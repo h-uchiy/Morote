@@ -1,0 +1,17 @@
+# ThumbShift
+
+Windows 11 向け、同時打鍵（親指シフト系）レイアウト前提のキー配列変換ソフト。
+
+- 常駐部: Rust + Interception（ドライバレベル）
+- GUI: WinUI 3（設定ファイルを編集する独立プログラム、MVP 対象外）
+- 開発プロセス: [GitHub Spec Kit](https://github.com/github/spec-kit) による仕様駆動開発
+
+## ドキュメント
+
+- 憲章: [.specify/memory/constitution.md](.specify/memory/constitution.md)
+- MVP 仕様: [specs/001-nicola-mvp/spec.md](specs/001-nicola-mvp/spec.md)
+
+## Spec Kit の流れ
+
+`/speckit-constitution` → `/speckit-specify` → `/speckit-clarify` → `/speckit-plan`
+→ `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement`
