@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -32,5 +32,5 @@
 ## Notes
 
 - Interception ドライバ（FR-022）は利用者が導入する外部依存としてのみ言及しており、実装方式の記述ではない。
-- 残る [NEEDS CLARIFICATION] は 3 件（FR-008 変換の有効条件、FR-009 出力方式、Assumptions の対象キーボード配列）。
-  回答後に spec を更新し、本チェックリストを再評価する。
+- [NEEDS CLARIFICATION] 3 件は 2026-12-14 の Clarifications セッションで解消済み（FR-008、FR-009、Assumptions）。
+- 全項目合格。`/speckit-clarify`（任意）または `/speckit-plan` に進める。
