@@ -173,7 +173,7 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 - [x] T057 [US4] crates/kasane-core/src/judge.rs と crates/kasane-core/src/session.rs に設定の切替を作る: `Judge` は `flush` してから新しい `JudgeConfig`（data-model.md §5 `Judge.config`）にし、`Session::apply_config` はキー操作の検出にも新しい設定を渡す。T055 を通す
 - [x] T058 [US4] crates/kasane/src/watcher.rs に設定ファイルの監視を作る: research.md R-09 のとおり、`notify` でフォルダを監視し、通知が 100 ms 来なくなってから読み、解析できなければ 200 ms 後に読み直し、有効な設定だけをチャネルで送る。誤りは WARN で行番号と内容をログに記録する
 - [x] T059 [US4] crates/kasane/src/resident.rs と crates/kasane/src/main.rs で設定を使う: 起動時に `%APPDATA%\Kasane\config.toml`（`--config` で変更可）を読み、なければフォルダと既定のファイルを作る（FR-019）。起動時に誤りがあれば既定値で動く。動作中は、入出力の方式がチャネルの新しい設定を次に起きたときに `Session::apply_config` で反映する（T056〜T058 に依存）。2026-12-21: 新しい設定は、ループが起きたとき（ストロークの受信か期限）に反映する。内容が直前と同じなら送らない
-- [ ] T060 [US4] quickstart.md のシナリオ 7、8 を実行し、保存から反映までが 1 秒以内であること（SC-003）を specs/001-nicola-mvp/checklists/manual-results.md に記録する
+- [x] T060 [US4] quickstart.md のシナリオ 7、8 を実行し、保存から反映までが 1 秒以内であること（SC-003）を specs/001-nicola-mvp/checklists/manual-results.md に記録する
 
 **Checkpoint**: 判定時間と親指キーを利用者が調整できる
 
