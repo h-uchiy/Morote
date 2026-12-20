@@ -8,9 +8,10 @@
 - 憲章: `.specify/memory/constitution.md`（v2.0.1、原則 I〜VIII）
 - MVP 仕様: `specs/001-nicola-mvp/spec.md`（Clarifications 済み、`[NEEDS CLARIFICATION]` なし）
 - 品質チェックリスト: `specs/001-nicola-mvp/checklists/requirements.md`（全項目合格）
-- Spec Kit の進捗: constitution → specify → clarify → plan まで完了。
+- Spec Kit の進捗: constitution → specify → clarify → plan → tasks まで完了。
   plan の成果物は `specs/001-nicola-mvp/` の plan.md・research.md・data-model.md・contracts/・quickstart.md。
-  plan で見つかった仕様の修正（SC-002、Shift、詳細ログ）は 2026-12-19 に spec に反映済み。**次は `/speckit-tasks`**。
+  plan で見つかった仕様の修正（SC-002、Shift、詳細ログ）は 2026-12-19 に spec に反映済み。
+  tasks.md（T001〜T063）を 2026-12-20 に作成。**次は `/speckit-analyze`、その後 T001（開発環境）と spike（T007〜T014）から実装を始める**。
 - Spec Kit のスクリプトは Python 版（`.specify/scripts/python/`）。Windows では `python` で実行できる。
 
 ## 確定した主な決定事項
