@@ -11,11 +11,11 @@ BEGIN
     BEGIN
         BLOCK "041104B0"
         BEGIN
-            VALUE "FileDescription", "Kasane spike keyboard layout\0"
+            VALUE "FileDescription", "Morote spike keyboard layout\0"
             VALUE "FileVersion", "0.0.0.1\0"
             VALUE "InternalName", "kbdkspk\0"
             VALUE "OriginalFilename", "kbdkspk.dll\0"
-            VALUE "ProductName", "Kasane (spike)\0"
+            VALUE "ProductName", "Morote (spike)\0"
             VALUE "ProductVersion", "0.0.0.1\0"
         END
     END

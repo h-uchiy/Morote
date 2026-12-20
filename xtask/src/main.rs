@@ -1,4 +1,4 @@
-//! Kasane のビルド補助。
+//! Morote のビルド補助。
 //!
 //! - `cargo xtask gen-kbd`: 配列表からレイアウト DLL のデータ表と代替文字の一覧を生成する（T031）
 //! - `cargo xtask build-kbd`: 生成してから、レイアウト DLL をビルドする（T033。Windows のみ）
@@ -34,7 +34,7 @@ fn substitutes_path(root: &Path) -> PathBuf {
 
 /// データ表・バージョンのヘッダー・代替文字の一覧を生成する。
 pub(crate) fn generate(root: &Path) -> Result<()> {
-    let layout = kasane_core::layout::nicola();
+    let layout = morote_core::layout::nicola();
     let generated = root.join("kbd").join("generated");
     write(
         &generated.join("kbd_tables.h"),
@@ -52,14 +52,14 @@ fn version_h() -> String {
     let mut parts: Vec<&str> = version.split(['.', '-']).take(3).collect();
     parts.resize(3, "0");
     format!(
-        "/* 生成物（cargo xtask gen-kbd）。手で編集しない。 */\n#define KASANE_VERSION_COMMA {},0\n#define KASANE_VERSION_STR \"{version}\\0\"\n",
+        "/* 生成物（cargo xtask gen-kbd）。手で編集しない。 */\n#define MOROTE_VERSION_COMMA {},0\n#define MOROTE_VERSION_STR \"{version}\\0\"\n",
         parts.join(",")
     )
 }
 
 fn check_docs(root: &Path) -> Result<()> {
     let path = substitutes_path(root);
-    let expected = gen_kbd::substitutes_md(kasane_core::layout::nicola());
+    let expected = gen_kbd::substitutes_md(morote_core::layout::nicola());
     let actual = std::fs::read_to_string(&path)
         .unwrap_or_default()
         .replace("\r\n", "\n");

@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
-public static class KasaneConsole {
+public static class MoroteConsole {
     [StructLayout(LayoutKind.Explicit, CharSet = CharSet.Unicode)]
     public struct INPUT_RECORD {
         [FieldOffset(0)] public ushort EventType;
@@ -37,14 +37,14 @@ function Format-Char([int]$code) {
     return ("'{0}'(0x{1:x4})" -f [char]$code, $code)
 }
 
-$h = [KasaneConsole]::GetStdHandle(-10)   # STD_INPUT_HANDLE
+$h = [MoroteConsole]::GetStdHandle(-10)   # STD_INPUT_HANDLE
 Write-Host "1. ReadConsoleInput: 英数入力で A を $Count 回打ってください（Enter は不要）。"
-[void][KasaneConsole]::FlushConsoleInputBuffer($h)
-$buffer = New-Object KasaneConsole+INPUT_RECORD[] 1
+[void][MoroteConsole]::FlushConsoleInputBuffer($h)
+$buffer = New-Object MoroteConsole+INPUT_RECORD[] 1
 $aDowns = 0
 while ($aDowns -lt $Count) {
     $read = 0
-    [void][KasaneConsole]::ReadConsoleInputW($h, $buffer, 1, [ref]$read)
+    [void][MoroteConsole]::ReadConsoleInputW($h, $buffer, 1, [ref]$read)
     $r = $buffer[0]
     if ($r.EventType -ne 1) { continue }   # KEY_EVENT 以外は見ない
     if (-not (Test-Target $r.wVirtualKeyCode $r.wVirtualScanCode)) { continue }
@@ -54,7 +54,7 @@ while ($aDowns -lt $Count) {
     if ($r.bKeyDown -ne 0 -and $r.wVirtualKeyCode -eq 0x41) { $aDowns++ }
 }
 Start-Sleep -Milliseconds 300
-[void][KasaneConsole]::FlushConsoleInputBuffer($h)
+[void][MoroteConsole]::FlushConsoleInputBuffer($h)
 
 Write-Host ""
 Write-Host "2. [Console]::ReadKey: 英数入力で、もう一度 A を $Count 回打ってください。"

@@ -2,6 +2,8 @@
 
 [quickstart.md](../quickstart.md) の §4 のシナリオを実機で行った結果。
 
+> 2026-12-21 にプロジェクト名を Kasane から Morote に改めた。これより前の記録の `kasane` は、今の `morote` に当たる。
+
 ## 2026-12-20（T040）
 
 - 環境: Windows 11、Microsoft IME（かな入力）、Interception 導入済み。`kasane layout install` で導入して再起動し、`kasane run` で起動した。

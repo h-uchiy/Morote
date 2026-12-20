@@ -21,7 +21,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test -p kasane-core
+      - run: cargo test -p morote-core
 
   windows:
     runs-on: windows-latest
@@ -33,7 +33,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # 生成物（kbd/generated、docs/substitutes.md）が配列表と一致しているか
       - run: cargo xtask check-docs
-      # レイアウト DLL の結合テスト（crates/kasane/tests/kbd_dll.rs）は、ビルドした DLL を読み込む
+      # レイアウト DLL の結合テスト（crates/morote/tests/kbd_dll.rs）は、ビルドした DLL を読み込む
       - run: cargo xtask build-kbd
       - run: cargo build --workspace --all-targets
       - run: cargo clippy --workspace --all-targets -- -D warnings

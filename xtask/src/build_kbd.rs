@@ -1,6 +1,6 @@
 //! `cargo xtask build-kbd`: レイアウト DLL をビルドする（tasks.md T033、research.md R-04）。
 //!
-//! `cc` クレートで MSVC と Windows SDK を見つけ、x64 の kbdkasane.dll を target/kbd/ に作る。
+//! `cc` クレートで MSVC と Windows SDK を見つけ、x64 の kbdmorote.dll を target/kbd/ に作る。
 //! 先に gen-kbd と同じ生成を行うので、データ表は常に配列表と一致する。
 
 use std::path::Path;
@@ -47,9 +47,9 @@ pub fn build(root: &Path) -> Result<()> {
     let out_s = out
         .to_str()
         .context("出力先のパスが UTF-8 ではありません")?;
-    let obj = format!("{out_s}\\kbdkasane.obj");
-    let res = format!("{out_s}\\kbdkasane.res");
-    let dll = format!("{out_s}\\kbdkasane.dll");
+    let obj = format!("{out_s}\\kbdmorote.obj");
+    let res = format!("{out_s}\\kbdmorote.res");
+    let dll = format!("{out_s}\\kbdmorote.dll");
 
     // /Zl: 既定のライブラリを参照しない。/GS-: スタックの検査を入れない（CRT なしで動かすため）
     run(
@@ -65,14 +65,14 @@ pub fn build(root: &Path) -> Result<()> {
             "/W4",
             "/WX",
             &format!("/Fo{obj}"),
-            "kbdkasane.c",
+            "kbdmorote.c",
         ],
         &kbd,
     )?;
     run(
         &cl,
         "rc.exe",
-        &["/nologo", "/fo", &res, "kbdkasane.rc"],
+        &["/nologo", "/fo", &res, "kbdmorote.rc"],
         &kbd,
     )?;
     // レイアウト DLL は、エントリーポイントも CRT も持たない、データだけの DLL にする（kbd.h のサンプルと同じ作り）
@@ -86,7 +86,7 @@ pub fn build(root: &Path) -> Result<()> {
             "/NODEFAULTLIB",
             "/MACHINE:X64",
             "/SUBSYSTEM:NATIVE",
-            "/DEF:kbdkasane.def",
+            "/DEF:kbdmorote.def",
             "/MERGE:.edata=.data",
             "/MERGE:.rdata=.data",
             "/MERGE:.text=.data",

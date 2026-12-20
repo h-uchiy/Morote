@@ -1,4 +1,4 @@
-//! Kasane の常駐部。Windows 専用（contracts/cli.md）。
+//! Morote の常駐部。Windows 専用（contracts/cli.md）。
 
 #[cfg(windows)]
 mod backend;
@@ -23,7 +23,7 @@ mod cli {
 
     /// NICOLA 配列の親指シフトを入力するための常駐部。
     #[derive(Parser, Debug)]
-    #[command(name = "kasane", version)]
+    #[command(name = "morote", version)]
     struct Cli {
         #[command(subcommand)]
         command: Option<Command>,
@@ -53,7 +53,7 @@ mod cli {
     }
 
     fn install_error(e: &InstallError) -> ExitCode {
-        eprintln!("kasane: {e}");
+        eprintln!("morote: {e}");
         match e {
             InstallError::NotAdmin => ExitCode::from(exit::NOT_ADMIN),
             _ => ExitCode::from(exit::UNEXPECTED),
@@ -106,6 +106,6 @@ fn main() -> std::process::ExitCode {
 
 #[cfg(not(windows))]
 fn main() {
-    eprintln!("kasane は Windows 専用です");
+    eprintln!("morote は Windows 専用です");
     std::process::exit(1);
 }

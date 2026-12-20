@@ -16,7 +16,7 @@ use crate::key::PhysicalKey;
 pub const CONFIG_VERSION: u32 = 1;
 
 /// 既定の設定ファイルの内容（contracts/config-file.md の「形式」）。設定ファイルがないときにこの内容で作る（FR-019）。
-pub const DEFAULT_CONFIG_TOML: &str = r#"# Kasane 設定ファイル
+pub const DEFAULT_CONFIG_TOML: &str = r#"# Morote 設定ファイル
 version = 1
 
 [judge]

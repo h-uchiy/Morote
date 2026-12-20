@@ -103,11 +103,11 @@ Windows 実機でしか確かめられない項目は「暫定」とし、検証
 ## R-05 独自レイアウトの導入・削除・検出（FR-027、FR-028）
 
 - **決定**:
-  - **導入**（`kasane layout install`、管理者権限）: レイアウト DLL を `%SystemRoot%\System32` に置く。
+  - **導入**（`morote layout install`、管理者権限）: レイアウト DLL を `%SystemRoot%\System32` に置く。
     `HKLM\SYSTEM\CurrentControlSet\Services\i8042prt\Parameters` の `LayerDriver JPN` を変える前に、元の値を保存する。
-    保存先は `HKLM\SOFTWARE\Kasane` の `OriginalLayerDriver`。そのうえで `LayerDriver JPN` を本ソフトの DLL 名に変える。
+    保存先は `HKLM\SOFTWARE\Morote` の `OriginalLayerDriver`。そのうえで `LayerDriver JPN` を本ソフトの DLL 名に変える。
     変更は再起動後に反映される旨を表示する。
-  - **削除**（`kasane layout uninstall`）: `LayerDriver JPN` を保存しておいた値に戻す。保存値がなければ `kbd106.dll` に戻す。
+  - **削除**（`morote layout uninstall`）: `LayerDriver JPN` を保存しておいた値に戻す。保存値がなければ `kbd106.dll` に戻す。
     DLL ファイルは使用中で消せないので、再起動後に削除されるよう予約する（`MoveFileEx` の `MOVEFILE_DELAY_UNTIL_REBOOT`）。
   - **検出**（常駐部の起動時）: 次の 2 つを確かめる。
     1. レジストリの `LayerDriver JPN` が本ソフトの DLL を指していること。
@@ -120,7 +120,7 @@ Windows 実機でしか確かめられない項目は「暫定」とし、検証
 - **検討した代替案**: `Keyboard Layouts` に新しい KLID を登録する方式。
   TSF の Microsoft IME と独自レイアウトを組み合わせる方法として確立していない。
 - **`OverrideKeyboard*` の扱い（2026-12-20 に決定）**: 導入のときに、S1 で動いた値（`OverrideKeyboardIdentifier = PCAT_106KEY`、
-  `OverrideKeyboardType = 7`、`OverrideKeyboardSubtype = 2`）を設定し、元の値は `LayerDriver JPN` と同じく `HKLM\SOFTWARE\Kasane` に保存して、
+  `OverrideKeyboardType = 7`、`OverrideKeyboardSubtype = 2`）を設定し、元の値は `LayerDriver JPN` と同じく `HKLM\SOFTWARE\Morote` に保存して、
   削除のときに戻す（保存先の名前は `OriginalOverrideKeyboardIdentifier` など。元の値がなかったものは、削除のときに値を消す）。
   `LayerDriver JPN` だけの変更で足りるかは確かめていないが、Mk-2 などが別の値（subtype `0x52` など）を残している PC でも、日本語 106/109 キーボードとして扱われるようにするため。
   元の値を保存したことは `OriginalsSaved`（DWORD 1）で表し、2 回目の導入では上書きしない。
@@ -205,7 +205,7 @@ Windows 実機でしか確かめられない項目は「暫定」とし、検証
 ## R-09 設定ファイル（FR-017〜022）
 
 - **決定**:
-  - 形式は TOML。`serde` と `toml` クレートで読む。所在は `%APPDATA%\Kasane\config.toml`。
+  - 形式は TOML。`serde` と `toml` クレートで読む。所在は `%APPDATA%\Morote\config.toml`。
   - 変更の検出は `notify` クレートで行う（Windows では `ReadDirectoryChangesW`）。
     監視するのはファイルではなくフォルダである（エディタは保存時にファイルを置き換えることがある）。
   - 書き込み途中の内容を読まないための対策: 変更通知のあと 100 ms 待ち、通知が来なくなってから読む。
@@ -222,7 +222,7 @@ Windows 実機でしか確かめられない項目は「暫定」とし、検証
 
 ## R-10 ログ（FR-026）
 
-- **決定**: `tracing` と `tracing-subscriber`、`tracing-appender` を使う。ログは `%LOCALAPPDATA%\Kasane\logs\` に日ごとのファイルとして書き、7 日分を残す。
+- **決定**: `tracing` と `tracing-subscriber`、`tracing-appender` を使う。ログは `%LOCALAPPDATA%\Morote\logs\` に日ごとのファイルとして書き、7 日分を残す。
   コンソールから起動したときは、標準エラー出力にも出す。
   打鍵の内容（物理キー、文字）はどのログレベルでも記録しない。
 - **判定の状態遷移の記録（詳細レベル、FR-026）**:
@@ -364,10 +364,10 @@ S1・S2・S5 が不合格なら方式を見直す。S8 が不合格でも MVP �
 
 - **決定**: キー入力を受け取って送り返す方式（入出力の方式）を、常駐部の中で差し替えられるようにする。MVP で作るのは Interception 版だけである。
   - OS に依存しない処理（切替・緊急脱出のキー操作の検出、同時打鍵の判定、送るキーイベントへの変換、送った押下の記録、
-    `Active` / `Bypassed` / `Failsafe` の状態）は、エンジンの `Session`（`kasane-core` の `session` モジュール）にまとめる。
+    `Active` / `Bypassed` / `Failsafe` の状態）は、エンジンの `Session`（`morote-core` の `session` モジュール）にまとめる。
     `Session` が外に見せるのは「キーイベントを受けた」「期限が来た」「次の期限」「設定の切替」「一括解放」だけで、
     出力は Interception にも Win32 にも依存しない `RawStroke` の列である（[contracts/engine-api.md](./contracts/engine-api.md)）。
-  - 入出力の方式は、常駐部の `InputBackend` トレイト（`crates/kasane/src/backend.rs`）の実装として作る。
+  - 入出力の方式は、常駐部の `InputBackend` トレイト（`crates/morote/src/backend.rs`）の実装として作る。
     実装は自分のイベントループを持ち、受け取ったキーを `Session` に渡し、返ってきた `RawStroke` を送る。
     Interception 版は「期限まで待って受け取る」ループ、将来のキーフック型は「OS から呼ばれる」メッセージループになる。
     ループの形が違うので、トレイトは受信の 1 回ごとではなく、ループ全体（`run`）を単位にする。

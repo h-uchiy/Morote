@@ -3,7 +3,7 @@
 **関係する要件**: FR-011〜FR-014 | **決定**: [research.md R-02、R-03](../research.md#r-02-面の符号化-仮想修飾キーで面を表す)
 
 常駐部が Interception で送るキーイベントと、レイアウト DLL がそれをどう解釈するかの約束である。
-両者は同じ値の定義（`kasane-core` の `encoding` モジュール）から作る（原則 VII DRY）。
+両者は同じ値の定義（`morote-core` の `encoding` モジュール）から作る（原則 VII DRY）。
 値は**暫定**であり、実機検証（research.md R-12 の S2・S5）の結果で確定する。
 
 ## 仮想修飾キー
@@ -13,7 +13,7 @@
 | 左シフト面 L | `0x74` | `0xC1` | `0x10`（`KBDNICOLA_L`） |
 | 右シフト面 R | `0x75` | `0xC2` | `0x20`（`KBDNICOLA_R`） |
 
-値の定義は `crates/kasane-core/src/encoding.rs` の 1 か所にある。
+値の定義は `crates/morote-core/src/encoding.rs` の 1 か所にある。
 
 - VK は `0xC1`・`0xC2` に決めた（2026-12-20。research.md R-02、S5 の VK の比較）。
   - PowerShell（PSReadLine）は、名前のない文字 0 のキーを「@」として入力する。OEM の範囲（`0xBA`〜`0xE2`）の文字 0 のキーは、デッドキーとみなして何も入力しない。
@@ -94,4 +94,4 @@ Interception では、1 回の `interception_send` で 1 ストロークずつ�
 - 文字キー以外のキー（Enter、BackSpace、変換、無変換など）の表は `kbd106.dll` と同じにする。
   常駐部が止まっているときに、文字キー以外は JIS 配列と同じ入力になるようにする（SC-009）。
   - 表は本ソフトのデータとして xtask/src/jis106.rs に書いている（Microsoft のファイルから取り出したものや、サンプルのソースは使わない。2026-12-20 に決定）。
-  - `kbd106.dll` と同じかどうかは、結合テスト（crates/kasane/tests/kbd_dll.rs）で、その PC の `kbd106.dll` と照らし合わせて確かめる。
+  - `kbd106.dll` と同じかどうかは、結合テスト（crates/morote/tests/kbd_dll.rs）で、その PC の `kbd106.dll` と照らし合わせて確かめる。

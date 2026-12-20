@@ -1,10 +1,10 @@
 //! 日本語 106/109 キーボードの、文字キー以外の表（research.md R-04、tasks.md T031）。
 //!
-//! レイアウト DLL のうち、配列表（layouts/nicola.toml）・JIS 配列の英数（`kasane_core::jis`）・
-//! 符号化（`kasane_core::encoding`）から作れない部分を、本ソフトのデータとして書いたものである。
+//! レイアウト DLL のうち、配列表（layouts/nicola.toml）・JIS 配列の英数（`morote_core::jis`）・
+//! 符号化（`morote_core::encoding`）から作れない部分を、本ソフトのデータとして書いたものである。
 //! スキャンコードと VK の対応、キーの名前、日本語用のキーの動作（NLS）は、Windows 標準の日本語キーボード
 //! （`kbd106.dll`）と同じ入力になるように書いている。同じかどうかは、ビルドした DLL を
-//! その PC の `kbd106.dll` と照らし合わせる結合テスト（crates/kasane/tests/kbd_dll.rs、T026）で確かめる。
+//! その PC の `kbd106.dll` と照らし合わせる結合テスト（crates/morote/tests/kbd_dll.rs、T026）で確かめる。
 
 /// `ausVK` のフラグ（kbd.h）。
 pub const KBDEXT: u16 = 0x100;
@@ -13,7 +13,7 @@ pub const KBDSPECIAL: u16 = 0x400;
 pub const KBDNUMPAD: u16 = 0x800;
 
 /// スキャンコード（`E0` なし）→ VK（フラグ付き）。ここにないスキャンコードは割り当てなし（`0xFF`）。
-/// 文字キー（`kasane_core::key::CHAR_KEYS`）の VK もここで決める。
+/// 文字キー（`morote_core::key::CHAR_KEYS`）の VK もここで決める。
 pub const SCAN_TO_VK: &[(u8, u16)] = &[
     (0x01, 0x1B),                          // Esc
     (0x02, 0x31),                          // 1（E01）

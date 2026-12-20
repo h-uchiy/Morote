@@ -3,7 +3,7 @@
 mod common;
 
 use common::{Expected, Input, parse_script};
-use kasane_core::key::{KeyAction, PhysicalKey};
+use morote_core::key::{KeyAction, PhysicalKey};
 
 fn key(name: &str) -> PhysicalKey {
     PhysicalKey::from_name(name).unwrap()

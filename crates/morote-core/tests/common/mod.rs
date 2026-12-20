@@ -20,7 +20,7 @@
 
 #![allow(dead_code)]
 
-use kasane_core::key::{KeyAction, KeyEvent, PhysicalKey, Timestamp};
+use morote_core::key::{KeyAction, KeyEvent, PhysicalKey, Timestamp};
 
 /// 表の 1 行。
 #[derive(Clone, PartialEq, Debug)]

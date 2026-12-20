@@ -12,9 +12,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
-use kasane_core::encoding::RawStroke;
-use kasane_core::key::{KeyAction, KeyEvent, PhysicalKey, Timestamp};
-use kasane_core::session::{Control, Session, SessionState};
+use morote_core::encoding::RawStroke;
+use morote_core::key::{KeyAction, KeyEvent, PhysicalKey, Timestamp};
+use morote_core::session::{Control, Session, SessionState};
 use windows_sys::Win32::Foundation::{GetLastError, HMODULE};
 use windows_sys::Win32::System::LibraryLoader::{
     GetProcAddress, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
@@ -459,9 +459,9 @@ impl InputBackend for InterceptionBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kasane_core::config::Config;
-    use kasane_core::layout::nicola;
-    use kasane_core::trace::NoTrace;
+    use morote_core::config::Config;
+    use morote_core::layout::nicola;
+    use morote_core::trace::NoTrace;
 
     #[test]
     /// エンジンがパニックしたら、途中のストロークを捨て、送ったキーを解放して素通しにする（FR-025）。
@@ -529,11 +529,11 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "Interception のドライバと DLL が要る。KASANE_INTERCEPTION_DLL に DLL のパスを入れて --ignored で動かす"]
+    #[ignore = "Interception のドライバと DLL が要る。MOROTE_INTERCEPTION_DLL に DLL のパスを入れて --ignored で動かす"]
     /// 本物の interception.dll を読み込み、コンテキストを作って破棄できる。フィルタは設定しないので、キー入力には影響しない。
     fn loads_real_library() {
         let path = PathBuf::from(
-            std::env::var("KASANE_INTERCEPTION_DLL").expect("KASANE_INTERCEPTION_DLL がない"),
+            std::env::var("MOROTE_INTERCEPTION_DLL").expect("MOROTE_INTERCEPTION_DLL がない"),
         );
         let library = Library::load(&path).unwrap();
         let context = library.create_context().unwrap();
@@ -554,7 +554,7 @@ mod tests {
     /// DLL がないときは、その旨のエラーになる。
     fn missing_library_is_reported() {
         let path = std::env::temp_dir()
-            .join("kasane-no-such-dir")
+            .join("morote-no-such-dir")
             .join("interception.dll");
         match Library::load(&path) {
             Err(OpenError::LibraryNotFound { path: p, .. }) => assert_eq!(p, path),

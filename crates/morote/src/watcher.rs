@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
 
-use kasane_core::config::{Config, parse_config};
+use morote_core::config::{Config, parse_config};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 
 /// 通知が来なくなってから読むまでの時間。
@@ -99,7 +99,7 @@ mod tests {
     use super::*;
 
     fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("kasane-test-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("morote-test-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -110,7 +110,7 @@ mod tests {
     fn sends_valid_configs_only() {
         let dir = temp_dir("watch");
         let path = dir.join("config.toml");
-        std::fs::write(&path, kasane_core::config::DEFAULT_CONFIG_TOML).unwrap();
+        std::fs::write(&path, morote_core::config::DEFAULT_CONFIG_TOML).unwrap();
         let (sender, configs) = std::sync::mpsc::channel();
         let _watcher = watch(path.clone(), Config::default(), sender).unwrap();
         std::thread::sleep(Duration::from_millis(100));

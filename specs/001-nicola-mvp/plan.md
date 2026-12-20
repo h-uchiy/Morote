@@ -24,8 +24,8 @@ Interception は古いクロス署名のドライバで、Windows の新しい�
 
 **Primary Dependencies**: Interception（`interception.dll`、実行時に読み込む）、`windows-sys`、`serde`、`toml`、`notify`、`tracing` 系、`clap`、`thiserror`、`anyhow`（[research.md R-13](./research.md#r-13-技術選定のまとめ)）
 
-**Storage**: ファイルのみ。設定 `%APPDATA%\Kasane\config.toml`、ログ `%LOCALAPPDATA%\Kasane\logs\`、
-レジストリ（`i8042prt\Parameters` の `LayerDriver JPN`、元の値の保存先 `HKLM\SOFTWARE\Kasane`）
+**Storage**: ファイルのみ。設定 `%APPDATA%\Morote\config.toml`、ログ `%LOCALAPPDATA%\Morote\logs\`、
+レジストリ（`i8042prt\Parameters` の `LayerDriver JPN`、元の値の保存先 `HKLM\SOFTWARE\Morote`）
 
 **Testing**: `cargo test`。エンジンは Linux でも動く表形式テスト。レイアウト DLL は Windows のみの結合テストで配列表と照合する。
 Interception 連携とアプリでの入力は [quickstart.md](./quickstart.md) の手動の手順で確かめる
@@ -49,12 +49,12 @@ Interception 連携とアプリでの入力は [quickstart.md](./quickstart.md) 
 | 原則 | 確認内容 | 結果 |
 |---|---|---|
 | I. 入力を失わない | 緊急脱出のキー操作を固定し、設定に依存させない（R-11）。送った押下のうち解放していないものを `Session` が記録し、終了・素通しへの移行時に解放する（data-model §8）。これらは入出力の方式によらず共通で、Linux の自動テストで確かめる。仮想修飾キーは押下の直後に解放する（R-02）。強制終了しても Interception のフィルタが外れる | 適合 |
-| II. 純粋なエンジン | 判定・符号化・配列表・設定の解析を `kasane-core` に置く。OS・ファイル I/O・時刻の取得・ログの出力先に依存させない（状態遷移の記録はエンジンが定義するトレイトに渡す。R-10）。時刻は `KeyEvent.time` と `on_timer(now)` で渡す（contracts/engine-api.md）。Linux の CI でテストする | 適合 |
+| II. 純粋なエンジン | 判定・符号化・配列表・設定の解析を `morote-core` に置く。OS・ファイル I/O・時刻の取得・ログの出力先に依存させない（状態遷移の記録はエンジンが定義するトレイトに渡す。R-10）。時刻は `KeyEvent.time` と `on_timer(now)` で渡す（contracts/engine-api.md）。Linux の CI でテストする | 適合 |
 | III. テストファースト | 判定を表形式テストで先に書く。配列表は全キー × 全面をテストする（SC-001）。詳細ログにキーの識別情報が出ないことも自動テストで確かめる（SC-011）。タスクではテストを実装より前に置く | 適合（tasks で順序を守る） |
 | IV. 設定ファイルが唯一の真実 | 利用者が変えられる振る舞いは `config.toml` だけで決まる（contracts/config-file.md）。常駐部は GUI なしで完結する | 適合 |
 | V. 低遅延・軽量 | 期限までだけ待ち、期限がなければ無限に待つ（R-07）。出力バッファを再利用する。ログは別スレッドで書く（R-10） | 適合（S7 で遅延を実測する） |
 | VI. 小さく始める | 配列表の形式は面の数・親指キーの数を固定しない（contracts/layout-definition.md）。MVP に要らない機能（連続シフト、零遅延、配列の編集）は作らない | 適合 |
-| VII. SOLID・DRY・YAGNI | 依存の向きは `kasane` → `kasane-core` の一方向。入出力の方式は `InputBackend` の実装として足せる（開放閉鎖の原則。R-14。仕様が予定する拡張であり、YAGNI との衝突の判断は「Structure Decision」の前に記す）。MVP で作るのは Interception 版だけで、方式を選ぶ設定は置かない（YAGNI）。配列表・JIS 配列表・符号化の値・既定の設定は 1 か所にだけ定義し、DLL・テスト・文書はそこから作る。Interception のバインディングは必要な 7 関数だけを手で書く | 適合 |
+| VII. SOLID・DRY・YAGNI | 依存の向きは `morote` → `morote-core` の一方向。入出力の方式は `InputBackend` の実装として足せる（開放閉鎖の原則。R-14。仕様が予定する拡張であり、YAGNI との衝突の判断は「Structure Decision」の前に記す）。MVP で作るのは Interception 版だけで、方式を選ぶ設定は置かない（YAGNI）。配列表・JIS 配列表・符号化の値・既定の設定は 1 か所にだけ定義し、DLL・テスト・文書はそこから作る。Interception のバインディングは必要な 7 関数だけを手で書く | 適合 |
 | VIII. 日本語 | ドキュメント・コメントは日本語、識別子は英語 | 適合 |
 | 技術的制約: ライセンス | `interception.dll` は実行時に読み込む動的リンクで、同梱時に LGPL-3.0 の本文とソースの入手先を添える。Mk-2 のソースは流用しない（レイアウト DLL は `kbd.h` と Microsoft のサンプルを参考に自前で書く） | 適合 |
 | 技術的制約: 常駐部は Rust | 常駐部とエンジンは Rust。レイアウト DLL は常駐部ではなく、OS が読み込むデータの DLL なので C で書く（R-04） | 適合 |
@@ -98,7 +98,7 @@ specs/001-nicola-mvp/
 ```text
 Cargo.toml                    # ワークスペース
 crates/
-├── kasane-core/              # 純粋なエンジン。OS に依存しない（Linux でビルド・テストできる）
+├── morote-core/              # 純粋なエンジン。OS に依存しない（Linux でビルド・テストできる）
 │   ├── src/
 │   │   ├── lib.rs
 │   │   ├── key.rs            # 物理キーと名前・スキャンコードの対応表
@@ -118,7 +118,7 @@ crates/
 │       ├── session.rs        # 切替・緊急脱出・一括解放・設定の切替
 │       ├── config.rs
 │       └── trace_privacy.rs  # 全キーを打鍵した記録にキーの識別情報が出ないこと（SC-011）
-└── kasane/                   # 常駐部（Windows 専用の実行ファイル）
+└── morote/                   # 常駐部（Windows 専用の実行ファイル）
     ├── src/
     │   ├── main.rs           # コマンドライン（run / layout install / layout uninstall）
     │   ├── resident.rs       # 起動・終了の手順（設定の読み込み、入出力の方式の選択、Ctrl+C とパニックの処理）
@@ -130,9 +130,9 @@ crates/
     └── tests/
         └── kbd_dll.rs        # ビルドした DLL を配列表と照合する（Windows のみ）
 kbd/                          # キーボードレイアウト DLL（C）
-├── kbdkasane.c               # 骨格（KbdLayerDescriptor など。手書き）
-├── kbdkasane.def
-├── kbdkasane.rc
+├── kbdmorote.c               # 骨格（KbdLayerDescriptor など。手書き）
+├── kbdmorote.def
+├── kbdmorote.rc
 └── generated/                # xtask gen-kbd が生成する（git 管理しない）
 layouts/
 └── nicola.toml               # 配列表の唯一の定義
@@ -150,7 +150,7 @@ Interception を使わない入出力の方式を将来のフィーチャーと�
 `Session` をエンジンに置くことは、この拡張とは別に、原則 II・III（切替・緊急脱出・一括解放を Linux でテストする）だけで正当化できる。
 
 **Structure Decision**: Rust のワークスペースに 2 つのクレートを置く。
-`kasane-core` が純粋なエンジン、`kasane` が Windows 専用の常駐部で、依存は常駐部 → エンジンの一方向である（原則 II、VII）。
+`morote-core` が純粋なエンジン、`morote` が Windows 専用の常駐部で、依存は常駐部 → エンジンの一方向である（原則 II、VII）。
 入出力の方式によらない処理（キー操作の検出、判定、符号化、送った押下の記録、状態）はエンジンの `Session` に置く。
 常駐部は `InputBackend` の実装（MVP は Interception 版）と、起動・設定・ログ・導入の処理だけを持つ（R-14）。
 将来のキーフック型や自前のドライバは、`InputBackend` の実装を足して対応する（R-15）。

@@ -1,5 +1,5 @@
 /*
- * Kasane のキーボードレイアウト DLL（kbdkasane.dll）。
+ * Morote のキーボードレイアウト DLL（kbdmorote.dll）。
  *
  * データ表（generated/kbd_tables.h）は cargo xtask gen-kbd が配列表から生成する。
  * このファイルは、表を OS に渡す骨格だけを持つ（research.md R-04、contracts/kbd-encoding.md）。

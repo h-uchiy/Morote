@@ -1,12 +1,12 @@
 //! 符号化のテスト（tasks.md T024、contracts/kbd-encoding.md の「文字キー 1 打鍵のストローク列」）。
 
-use kasane_core::encoding::{
+use morote_core::encoding::{
     DAKUTEN_KEY, Encoder, HANDAKUTEN_KEY, LEFT_FACE_MODIFIER, MARK_MODIFIER, RIGHT_FACE_MODIFIER,
     RawStroke,
 };
-use kasane_core::judge::Output;
-use kasane_core::key::{CHAR_KEYS, KeyAction, KeyEvent, PhysicalKey};
-use kasane_core::layout::{FaceId, InputMode, Mark, Role, char_of, nicola};
+use morote_core::judge::Output;
+use morote_core::key::{CHAR_KEYS, KeyAction, KeyEvent, PhysicalKey};
+use morote_core::layout::{FaceId, InputMode, Mark, Role, char_of, nicola};
 
 fn key(name: &str) -> PhysicalKey {
     PhysicalKey::from_name(name).unwrap()

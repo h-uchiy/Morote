@@ -30,7 +30,7 @@ jobs:
         id: version
         run: |
           $meta = cargo metadata --format-version 1 --no-deps | ConvertFrom-Json
-          $version = ($meta.packages | Where-Object name -eq 'kasane').version
+          $version = ($meta.packages | Where-Object name -eq 'morote').version
           if ("${{ github.event_name }}" -eq "push" -and "${{ github.ref_name }}" -ne "v$version") {
             throw "タグ ${{ github.ref_name }} と Cargo.toml の版 $version が一致しません"
           }
@@ -40,15 +40,15 @@ jobs:
       - run: cargo xtask check-docs
       - run: cargo xtask build-kbd
       - run: cargo test --workspace
-      - run: cargo build --release -p kasane
+      - run: cargo build --release -p morote
 
       - name: zip にまとめる
         id: package
         run: |
-          $name = "kasane-${{ steps.version.outputs.version }}-windows-x64"
+          $name = "morote-${{ steps.version.outputs.version }}-windows-x64"
           $dir = "dist/$name"
           New-Item -ItemType Directory -Force $dir | Out-Null
-          Copy-Item target/release/kasane.exe, target/kbd/kbdkasane.dll, README.md, LICENSE $dir
+          Copy-Item target/release/morote.exe, target/kbd/kbdmorote.dll, README.md, LICENSE $dir
           Copy-Item docs/install.md "$dir/導入手順.md"
           Compress-Archive -Path "$dir/*" -DestinationPath "dist/$name.zip"
           $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
@@ -59,14 +59,14 @@ jobs:
         run: |
           $tag = if ("${{ github.event_name }}" -eq "push") { "${{ github.ref_name }}" } else { "HEAD" }
           $previous = git describe --tags --abbrev=0 "$tag^" 2>$null
-          $notes = @("## Kasane $tag", "")
+          $notes = @("## Morote $tag", "")
           if ($previous) {
-            $paths = 'layouts', 'kbd', 'xtask/src', 'crates/kasane-core/src/encoding.rs', 'crates/kasane-core/src/jis.rs', 'crates/kasane-core/src/layout.rs'
+            $paths = 'layouts', 'kbd', 'xtask/src', 'crates/morote-core/src/encoding.rs', 'crates/morote-core/src/jis.rs', 'crates/morote-core/src/layout.rs'
             $changed = git diff --name-only $previous $tag -- @paths
             if ($changed) {
-              $notes += "**レイアウト DLL の変更あり**: 更新したら、管理者の PowerShell で ``kasane.exe layout install`` を実行し、Windows を再起動してください。"
+              $notes += "**レイアウト DLL の変更あり**: 更新したら、管理者の PowerShell で ``morote.exe layout install`` を実行し、Windows を再起動してください。"
             } else {
-              $notes += "レイアウト DLL の変更はありません（$previous から）。``kasane.exe`` を置き換えるだけで更新できます。"
+              $notes += "レイアウト DLL の変更はありません（$previous から）。``morote.exe`` を置き換えるだけで更新できます。"
             }
             $notes += "", "### 変更", ""
             $notes += git log --format='- %s' "$previous..$tag"
@@ -95,6 +95,6 @@ jobs:
         run: |
           $name = "${{ steps.package.outputs.name }}"
           $options = @("${{ github.ref_name }}", "dist/$name.zip", "dist/$name.zip.sha256",
-                       "--draft", "--title", "Kasane ${{ github.ref_name }}", "--notes-file", "dist/notes.md")
+                       "--draft", "--title", "Morote ${{ github.ref_name }}", "--notes-file", "dist/notes.md")
           if ("${{ steps.version.outputs.prerelease }}" -eq "true") { $options += "--prerelease" }
           gh release create @options

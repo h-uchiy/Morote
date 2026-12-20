@@ -10,7 +10,7 @@
 
 ## 所在
 
-- `%APPDATA%\Kasane\config.toml`
+- `%APPDATA%\Morote\config.toml`
 - 起動時にファイルがなければ、下の既定の内容で作る（FR-019）。フォルダもなければ作る。
 
 ## 形式（version 1）
@@ -18,7 +18,7 @@
 文字コードは UTF-8（BOM の有無は問わない）、形式は TOML。
 
 ```toml
-# Kasane 設定ファイル
+# Morote 設定ファイル
 version = 1
 
 [judge]

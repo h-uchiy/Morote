@@ -3,9 +3,9 @@
 //! 期待値は、NICOLA 規格書の本文 3 の図 1・図 2 と本文 4「文字の選択」から、`layouts/nicola.toml` とは別に書き起こしたもの。
 //! 2018.11 の訂正（B01 単独 =「．」、B10 単独 =「・」、D12 単独 =「゛」・シフト =「゜」）を反映している。
 
-use kasane_core::jis::JIS_KEYS;
-use kasane_core::key::{CHAR_KEYS, PhysicalKey};
-use kasane_core::layout::{FaceId, InputMode, Mark, Role, char_of, kana_shift_is_jis, nicola};
+use morote_core::jis::JIS_KEYS;
+use morote_core::key::{CHAR_KEYS, PhysicalKey};
+use morote_core::layout::{FaceId, InputMode, Mark, Role, char_of, kana_shift_is_jis, nicola};
 
 /// 段ごとの期待値。1 文字が 1 つの位置（01 から順）で、`_` は「何も出さない」。
 /// (段, 面, 文字の並び)

@@ -1,4 +1,4 @@
-# Kasane
+# Morote
 
 Windows 11 向け、同時打鍵（親指シフト系）レイアウト前提のキー配列変換ソフト。MVP は NICOLA 配列に対応する。
 
@@ -8,7 +8,7 @@ Windows 11 向け、同時打鍵（親指シフト系）レイアウト前提の
 
 ## ダウンロード
 
-[Releases](https://github.com/h-uchiy/Kasane/releases) から zip を入手してください。導入の手順は [docs/install.md](docs/install.md) にあります
+[Releases](https://github.com/h-uchiy/Morote/releases) から zip を入手してください。導入の手順は [docs/install.md](docs/install.md) にあります
 （Interception は同梱していないので、別に入手してください）。
 
 ## ドキュメント

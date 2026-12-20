@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-description = "Kasane のビルド補助（cargo xtask gen-kbd / build-kbd）"
+description = "Morote のビルド補助（cargo xtask gen-kbd / build-kbd）"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,7 +9,7 @@ publish = false
 [dependencies]
 anyhow = "1.0.105"
 cc = "1"
-kasane-core = { path = "../crates/kasane-core" }
+morote-core = { path = "../crates/morote-core" }
 
 [lints]
 workspace = true

@@ -1,4 +1,4 @@
-//! 常駐部の起動と終了の手順（tasks.md T039、contracts/cli.md の `kasane run`）。
+//! 常駐部の起動と終了の手順（tasks.md T039、contracts/cli.md の `morote run`）。
 //!
 //! 起動時に、入出力の方式（MVP は Interception）と独自レイアウトが使えることを確かめ、使えなければ案内を出して終わる（FR-027）。
 //! Ctrl+C（コンソールのとき）では、停止の印を立て、イベントループがフィルタを外して戻るのを待つ。
@@ -8,10 +8,10 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use kasane_core::config::{Config, DEFAULT_CONFIG_TOML};
-use kasane_core::layout::nicola;
-use kasane_core::session::Session;
-use kasane_core::trace::NoTrace;
+use morote_core::config::{Config, DEFAULT_CONFIG_TOML};
+use morote_core::layout::nicola;
+use morote_core::session::Session;
+use morote_core::trace::NoTrace;
 use windows_sys::Win32::System::Console::SetConsoleCtrlHandler;
 
 use crate::backend::{ExitReason, InputBackend, OpenError, RunContext};
@@ -57,14 +57,14 @@ fn check_layout() -> Result<(), String> {
     if registry {
         Err("独自レイアウトは導入済みですが、まだ読み込まれていません。Windows を再起動してください".into())
     } else {
-        Err("独自レイアウトが導入されていません。管理者として kasane layout install を実行し、Windows を再起動してください".into())
+        Err("独自レイアウトが導入されていません。管理者として morote layout install を実行し、Windows を再起動してください".into())
     }
 }
 
-/// 既定の設定ファイルの場所（`%APPDATA%\Kasane\config.toml`。contracts/config-file.md の「所在」）。
+/// 既定の設定ファイルの場所（`%APPDATA%\Morote\config.toml`。contracts/config-file.md の「所在」）。
 fn default_config_path() -> Option<PathBuf> {
     let appdata = std::env::var_os("APPDATA")?;
-    Some(PathBuf::from(appdata).join("Kasane").join("config.toml"))
+    Some(PathBuf::from(appdata).join("Morote").join("config.toml"))
 }
 
 /// 起動時に設定を読む。ファイルがなければフォルダと既定のファイルを作る（FR-019）。
@@ -88,13 +88,13 @@ fn load_config(path: &std::path::Path) -> Config {
         }
         Err(message) => {
             tracing::warn!("設定ファイルに誤りがあります。既定の設定で動きます: {message}");
-            eprintln!("kasane: 設定ファイルに誤りがあります。既定の設定で動きます: {message}");
+            eprintln!("morote: 設定ファイルに誤りがあります。既定の設定で動きます: {message}");
             Config::default()
         }
     }
 }
 
-/// `kasane run`。
+/// `morote run`。
 pub fn run(config_path: Option<PathBuf>) -> ExitCode {
     let config_path = config_path.or_else(default_config_path);
     let config = match &config_path {
@@ -106,19 +106,19 @@ pub fn run(config_path: Option<PathBuf>) -> ExitCode {
     };
 
     let Some(dll) = default_library_path() else {
-        eprintln!("kasane: 実行ファイルの場所が分かりません");
+        eprintln!("morote: 実行ファイルの場所が分かりません");
         return ExitCode::from(exit::UNEXPECTED);
     };
     let mut backend = match InterceptionBackend::open(&dll) {
         Ok(b) => b,
         Err(e) => {
-            eprintln!("kasane: {e}");
+            eprintln!("morote: {e}");
             tracing::error!(reason = %kind_of(&e), "入出力の方式を開けません");
             return ExitCode::from(exit::NO_INTERCEPTION);
         }
     };
     if let Err(message) = check_layout() {
-        eprintln!("kasane: {message}");
+        eprintln!("morote: {message}");
         return ExitCode::from(exit::LAYOUT_NOT_ACTIVE);
     }
 
@@ -147,7 +147,7 @@ pub fn run(config_path: Option<PathBuf>) -> ExitCode {
         .collect::<Vec<_>>()
         .join(" + ");
     tracing::info!(backend = backend.name(), "変換を始めます");
-    eprintln!("kasane: 変換を始めました。");
+    eprintln!("morote: 変換を始めました。");
     eprintln!("  切替（素通しと変換）: {toggle}");
     eprintln!("  緊急脱出: LeftCtrl + RightCtrl + Esc（このコンソールで Ctrl+C でも終了します）");
     let reason = backend.run(
@@ -160,15 +160,15 @@ pub fn run(config_path: Option<PathBuf>) -> ExitCode {
     FINISHED.store(true, Ordering::SeqCst);
     match reason {
         ExitReason::EmergencyExit => {
-            eprintln!("kasane: 緊急脱出のキー操作で終了しました");
+            eprintln!("morote: 緊急脱出のキー操作で終了しました");
             ExitCode::from(exit::OK)
         }
         ExitReason::Stopped => {
-            eprintln!("kasane: 終了しました");
+            eprintln!("morote: 終了しました");
             ExitCode::from(exit::OK)
         }
         ExitReason::Failed(message) => {
-            eprintln!("kasane: エラーのため終了しました: {message}");
+            eprintln!("morote: エラーのため終了しました: {message}");
             tracing::error!("エラーのため終了しました");
             ExitCode::from(exit::UNEXPECTED)
         }

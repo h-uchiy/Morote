@@ -1,17 +1,17 @@
 <!--
 Sync Impact Report
-- Version change: 2.0.0 → 2.0.1（PATCH: プロジェクト名の変更のみ。原則の内容は変えていない）
+- Version change: 2.0.1 → 2.0.2（PATCH: プロジェクト名の変更のみ。原則の内容は変えていない）
 - Modified principles: なし
-- 変更点: プロジェクト名を ThumbShift から Kasane に改めた（表題と前文）
+- 変更点: プロジェクト名を Kasane から Morote に改めた（表題と前文）。Kasane は同じ分野に同名のソフトがあったため
 - Added sections: なし
 - Removed sections: なし
 - Templates: .specify/templates/*.md はプロジェクト名を参照していないため変更不要
 - Follow-up TODOs: なし
 -->
 
-# Kasane Constitution
+# Morote Constitution
 
-Kasane は Windows 11 上で動作する、同時打鍵（親指シフト系）レイアウトを前提とした
+Morote は Windows 11 上で動作する、同時打鍵（親指シフト系）レイアウトを前提とした
 キー配列変換ソフトウェアである。本憲章はすべての仕様・計画・実装に優先する。
 
 ## Core Principles
@@ -148,4 +148,4 @@ Kasane は Windows 11 上で動作する、同時打鍵（親指シフト系）�
 - バージョニング: 原則の削除・再定義は MAJOR、原則・節の追加や大幅な拡張は MINOR、
   文言の明確化は PATCH とする。
 
-**Version**: 2.0.1 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-20
+**Version**: 2.0.2 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-21

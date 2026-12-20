@@ -1,6 +1,6 @@
 //! レイアウト DLL の結合テスト（tasks.md T026。Windows のみ）。
 //!
-//! `cargo xtask build-kbd` でビルドした target/kbd/kbdkasane.dll の表を読み、次を確かめる。
+//! `cargo xtask build-kbd` でビルドした target/kbd/kbdmorote.dll の表を読み、次を確かめる。
 //! - 文字キーの文字が、配列表（`char_of`）と JIS 配列の英数（`jis`）のとおりである（FR-008、FR-012、FR-013）。
 //! - 文字キー以外のキーと Ctrl の列が、その PC の kbd106.dll と同じである（SC-009）。
 //! - 仮想修飾キー・濁点キーが、`encoding` の値のとおりに割り当てられている（contracts/kbd-encoding.md）。
@@ -11,13 +11,13 @@
 use std::ffi::c_void;
 use std::path::PathBuf;
 
-use kasane_core::encoding::{
+use morote_core::encoding::{
     DAKUTEN_KEY, HANDAKUTEN_KEY, LEFT_FACE_BIT, LEFT_FACE_MODIFIER, MARK_BIT, MARK_MODIFIER,
     RIGHT_FACE_BIT, RIGHT_FACE_MODIFIER, VIRTUAL_KEYS,
 };
-use kasane_core::jis::JIS_KEYS;
-use kasane_core::key::CHAR_KEYS;
-use kasane_core::layout::{InputMode, Role, char_of, kana_shift_is_jis, nicola};
+use morote_core::jis::JIS_KEYS;
+use morote_core::key::CHAR_KEYS;
+use morote_core::layout::{InputMode, Role, char_of, kana_shift_is_jis, nicola};
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 
 const SHIFT: u8 = 0x01;
@@ -285,8 +285,8 @@ fn load(path: &str) -> Tables {
     }
 }
 
-fn kasane() -> Tables {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(r"..\..\target\kbd\kbdkasane.dll");
+fn morote() -> Tables {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(r"..\..\target\kbd\kbdmorote.dll");
     assert!(
         path.exists(),
         "{} がありません。先に cargo xtask build-kbd を実行してください",
@@ -310,7 +310,7 @@ fn ch(s: &str) -> u16 {
 #[test]
 /// 仮想修飾キー・濁点キーのスキャンコードは、encoding の VK に割り当てられ、修飾キーには修飾ビットがある。
 fn virtual_keys_follow_encoding() {
-    let t = kasane();
+    let t = morote();
     for key in VIRTUAL_KEYS {
         assert_eq!(t.vk_of(key.scan), u16::from(key.vk), "{:#04x}", key.scan);
     }
@@ -326,7 +326,7 @@ fn virtual_keys_follow_encoding() {
 #[test]
 /// 文字キー以外の表（スキャンコード → VK、E0・E1、キーの名前、NLS、キーボードの種類）は kbd106.dll と同じ（SC-009）。
 fn non_char_tables_match_kbd106() {
-    let ours = kasane();
+    let ours = morote();
     let base = kbd106();
     assert_eq!(ours.kbd_type, base.kbd_type);
     assert_eq!(ours.scan_to_vk.len(), base.scan_to_vk.len());
@@ -358,7 +358,7 @@ fn non_char_tables_match_kbd106() {
 #[test]
 /// 文字キー以外のキーの文字は、修飾なし・Shift・Ctrl・かなのすべての組で kbd106.dll と同じ。
 fn non_char_keys_produce_same_chars_as_kbd106() {
-    let ours = kasane();
+    let ours = morote();
     let base = kbd106();
     let char_vks: Vec<u8> = CHAR_KEYS
         .iter()
@@ -384,7 +384,7 @@ fn non_char_keys_produce_same_chars_as_kbd106() {
 #[test]
 /// 文字キーの VK と、英数（修飾なし・Shift）と Ctrl の列は kbd106.dll と同じ（SC-009）。
 fn char_keys_match_kbd106_in_alnum_and_ctrl() {
-    let ours = kasane();
+    let ours = morote();
     let base = kbd106();
     for (position, key) in CHAR_KEYS {
         let vk = ours.vk_of(key.code);
@@ -410,7 +410,7 @@ fn char_keys_match_kbd106_in_alnum_and_ctrl() {
 #[test]
 /// 文字キーの文字は、配列表と JIS 配列のとおり（FR-008、FR-012、FR-013、contracts/kbd-encoding.md の「レイアウト DLL の列」）。
 fn char_keys_follow_layout() {
-    let t = kasane();
+    let t = morote();
     let layout = nicola();
     let kana = |key, face| char_of(layout, key, face, InputMode::Kana).map(|o| o.base as u16);
     let left = layout.face_for(Role::LeftThumb).unwrap();

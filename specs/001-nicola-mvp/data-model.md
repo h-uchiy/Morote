@@ -3,7 +3,7 @@
 **Feature**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md) | **Date**: 2026-12-18
 
 仕様の Key Entities を、実装で扱う型とデータに落とす。型名は実装時の目安で、Rust の慣習に従う。
-「エンジン」と書いたものは `kasane-core` クレートに置き、OS に依存しない（憲章 原則 II）。
+「エンジン」と書いたものは `morote-core` クレートに置き、OS に依存しない（憲章 原則 II）。
 
 ---
 
@@ -126,7 +126,7 @@ t1・t2 の定義は FR-005 と同じである。T は判定時間。
 ## 8. セッションの状態（`Session`）
 
 - **意味**: 判定より前の段（切替・緊急脱出のキー操作の検出）から送るキーイベントへの変換までを、入出力の方式によらずにまとめたもの。
-  エンジン（`kasane-core` の `session` モジュール）に置き、OS に依存しない（[research.md R-14](./research.md#r-14-入出力の方式を差し替えられる設計開放閉鎖の原則)）。
+  エンジン（`morote-core` の `session` モジュール）に置き、OS に依存しない（[research.md R-14](./research.md#r-14-入出力の方式を差し替えられる設計開放閉鎖の原則)）。
   常駐部の入出力の方式（`InputBackend`。MVP は Interception 版だけ）が、受け取ったキーイベントを渡し、返された `RawStroke` を送る。
 - **保持するもの**: `Judge`、`Encoder`、キー操作の検出の状態（押下中のキーの集合）、`injected_down`（下記）、状態（下の表）。
 

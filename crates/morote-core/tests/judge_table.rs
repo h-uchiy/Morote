@@ -8,11 +8,11 @@
 mod common;
 
 use common::{Expected, Input, parse_script};
-use kasane_core::config::JudgeConfig;
-use kasane_core::judge::{Judge, Output};
-use kasane_core::key::{KeyAction, KeyEvent, PhysicalKey};
-use kasane_core::layout::nicola;
-use kasane_core::trace::NoTrace;
+use morote_core::config::JudgeConfig;
+use morote_core::judge::{Judge, Output};
+use morote_core::key::{KeyAction, KeyEvent, PhysicalKey};
+use morote_core::layout::nicola;
+use morote_core::trace::NoTrace;
 
 /// 既定の設定で表を実行する。
 fn check(script: &str) {

@@ -11,8 +11,8 @@ use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::Receiver;
 
-use kasane_core::config::Config;
-use kasane_core::session::Session;
+use morote_core::config::Config;
+use morote_core::session::Session;
 
 /// 方式を開けなかった理由（FR-027）。利用者に、どうすればよいかを案内する。
 #[derive(Debug)]
@@ -30,7 +30,7 @@ impl fmt::Display for OpenError {
         match self {
             Self::LibraryNotFound { path, code } => write!(
                 f,
-                "{} を読み込めません（エラー {code}）。Interception の配布物の library\\x64\\interception.dll を、kasane.exe と同じフォルダに置いてください",
+                "{} を読み込めません（エラー {code}）。Interception の配布物の library\\x64\\interception.dll を、morote.exe と同じフォルダに置いてください",
                 path.display()
             ),
             Self::MissingFunction { path, name } => write!(

@@ -1,39 +1,39 @@
-# Kasane の導入と使い方
+# Morote の導入と使い方
 
-Kasane は、Windows 11 で NICOLA 配列（親指シフト）を入力するための常駐ソフトです。
+Morote は、Windows 11 で NICOLA 配列（親指シフト）を入力するための常駐ソフトです。
 キー入力を Interception のドライバで受け取り、同時打鍵を判定して、独自のキーボードレイアウトで文字にします。
 
 > MVP の試験版です。おかしくなったら、**左 Ctrl + 右 Ctrl + Esc**（緊急脱出）で終了できます。
-> それでも止まらなくなったら、タスクマネージャーで `kasane.exe` を終了させてください（終了すればキー入力は元に戻ります）。
+> それでも止まらなくなったら、タスクマネージャーで `morote.exe` を終了させてください（終了すればキー入力は元に戻ります）。
 
 ## 必要なもの
 
 - Windows 11（x64）、日本語 106/109 キーボード
 - Microsoft IME（かな入力）
-- [Interception](https://github.com/oblitum/Interception/releases)（Kasane には同梱していません。Interception のライセンスに従って入手してください）
+- [Interception](https://github.com/oblitum/Interception/releases)（Morote には同梱していません。Interception のライセンスに従って入手してください）
 
 ## 導入
 
 1. **Interception のドライバを導入する。** 配布物を展開し、管理者の PowerShell で `command line installer\install-interception.exe /install` を実行して、Windows を再起動します。
-2. **Kasane を置く。** zip を展開したフォルダ（以下、Kasane のフォルダ）に、Interception の配布物の `library\x64\interception.dll` をコピーします。
-   Kasane のフォルダには `kasane.exe`、`kbdkasane.dll`、`interception.dll` がそろいます。
+2. **Morote を置く。** zip を展開したフォルダ（以下、Morote のフォルダ）に、Interception の配布物の `library\x64\interception.dll` をコピーします。
+   Morote のフォルダには `morote.exe`、`kbdmorote.dll`、`interception.dll` がそろいます。
 3. **ほかの配列変換ソフトを止める。** 紅皿などのキーフック型のソフトや、親指の友 Mk-2 のように独自のレイアウトを導入するソフトは、止めるか外してください。
-   別のレイアウトが導入されたままだと、それが「元の値」として保存され、Kasane を削除したときにそれに戻ります。
-4. **独自のレイアウトを導入する。** 管理者の PowerShell で、Kasane のフォルダの `kasane.exe layout install` を実行し、Windows を再起動します。
+   別のレイアウトが導入されたままだと、それが「元の値」として保存され、Morote を削除したときにそれに戻ります。
+4. **独自のレイアウトを導入する。** 管理者の PowerShell で、Morote のフォルダの `morote.exe layout install` を実行し、Windows を再起動します。
 5. **IME を「かな入力」にする。** タスクバーの「あ」を右クリックし、「かな入力」をオンにします。
 
 ## 使い方
 
-コンソールで `kasane.exe run`（または引数なしの `kasane.exe`）を実行します。「変換を始めました」と表示されたら、NICOLA 配列で入力できます。
+コンソールで `morote.exe run`（または引数なしの `morote.exe`）を実行します。「変換を始めました」と表示されたら、NICOLA 配列で入力できます。
 
 - **左 Ctrl + 右 Ctrl + F12** で、変換を止めて（素通し）、もう一度押すと再開します。
 - **左 Ctrl + 右 Ctrl + Esc**（緊急脱出）で終了します。起動したコンソールで Ctrl+C を押しても終了します。
 - 切替と緊急脱出の最後のキー（F12、Esc）は、アプリには届きません。
-- Kasane が止まっているときも、かな入力では NICOLA の単独打鍵の文字が出ます（親指シフトの面は出ません）。英数入力は通常の JIS 配列です。
+- Morote が止まっているときも、かな入力では NICOLA の単独打鍵の文字が出ます（親指シフトの面は出ません）。英数入力は通常の JIS 配列です。
 
 ## 設定
 
-設定ファイルは `%APPDATA%\Kasane\config.toml` です（初めて起動したときに作ります）。メモ帳などで編集して保存すると、再起動しなくても反映されます。
+設定ファイルは `%APPDATA%\Morote\config.toml` です（初めて起動したときに作ります）。メモ帳などで編集して保存すると、再起動しなくても反映されます。
 
 | 項目 | 意味 | 既定値 |
 |---|---|---|
@@ -59,15 +59,15 @@ Kasane は、Windows 11 で NICOLA 配列（親指シフト）を入力するた
 ## 更新
 
 新しい版の zip を展開し、`interception.dll` を同じようにコピーします。
-リリースノートに「レイアウト DLL の変更あり」と書かれている版では、管理者の PowerShell で `kasane.exe layout install` を実行し、Windows を再起動してください。
+リリースノートに「レイアウト DLL の変更あり」と書かれている版では、管理者の PowerShell で `morote.exe layout install` を実行し、Windows を再起動してください。
 
 ## 削除
 
-1. 管理者の PowerShell で `kasane.exe layout uninstall` を実行し、Windows を再起動します（導入前のレイアウトに戻ります）。
-2. Kasane のフォルダを削除します。
+1. 管理者の PowerShell で `morote.exe layout uninstall` を実行し、Windows を再起動します（導入前のレイアウトに戻ります）。
+2. Morote のフォルダを削除します。
 3. Interception も不要なら、`install-interception.exe /uninstall` を実行して再起動します。
 
 ## 注意
 
-- `kasane.exe` と `kbdkasane.dll` には電子署名がありません。ダウンロードして実行するときに、Windows の警告が出ることがあります。
-- Kasane は、押したキーや入力した文字を記録しません。
+- `morote.exe` と `kbdmorote.dll` には電子署名がありません。ダウンロードして実行するときに、Windows の警告が出ることがあります。
+- Morote は、押したキーや入力した文字を記録しません。

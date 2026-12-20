@@ -2,12 +2,12 @@
 //!
 //! 判定と符号化を通したストロークが返ること（T025）と、切替・緊急脱出・一括解放の状態（T043、data-model.md §8）を確かめる。
 
-use kasane_core::config::Config;
-use kasane_core::encoding::{DAKUTEN_KEY, MARK_MODIFIER, RIGHT_FACE_MODIFIER, RawStroke};
-use kasane_core::key::{KeyAction, KeyEvent, PhysicalKey};
-use kasane_core::layout::nicola;
-use kasane_core::session::{Control, Session, SessionState};
-use kasane_core::trace::NoTrace;
+use morote_core::config::Config;
+use morote_core::encoding::{DAKUTEN_KEY, MARK_MODIFIER, RIGHT_FACE_MODIFIER, RawStroke};
+use morote_core::key::{KeyAction, KeyEvent, PhysicalKey};
+use morote_core::layout::nicola;
+use morote_core::session::{Control, Session, SessionState};
+use morote_core::trace::NoTrace;
 
 const MS: u64 = 1000;
 
@@ -332,7 +332,7 @@ fn apply_config_flushes_pending_then_uses_new_settings() {
     assert!(input(&mut s, "C01", KeyAction::Press, 420).is_empty());
     let mut out = Vec::new();
     s.on_timer(440 * MS, &mut out);
-    let l = kasane_core::encoding::LEFT_FACE_MODIFIER.key();
+    let l = morote_core::encoding::LEFT_FACE_MODIFIER.key();
     assert_eq!(
         out,
         [

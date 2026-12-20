@@ -1,7 +1,7 @@
 //! 設定の解析のテスト（tasks.md T054、contracts/config-file.md の「規則」、data-model.md §7、FR-021）。
 
-use kasane_core::config::{Config, ConfigError, DEFAULT_CONFIG_TOML, parse_config};
-use kasane_core::key::PhysicalKey;
+use morote_core::config::{Config, ConfigError, DEFAULT_CONFIG_TOML, parse_config};
+use morote_core::key::PhysicalKey;
 
 fn key(name: &str) -> PhysicalKey {
     PhysicalKey::from_name(name).unwrap()

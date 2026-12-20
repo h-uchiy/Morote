@@ -56,12 +56,13 @@
   そのため、入出力の方式を差し替えられる設計にした: OS に依存しない処理はエンジンの `Session`、
   入出力は常駐部の `InputBackend` の実装（MVP は Interception 版だけ）。将来の選択肢はキーフック型（独自レイアウトはそのまま使う）と
   自前のフィルタドライバ（アテステーション署名に EV 証明書が要る）（research.md R-14、R-15）
-- プロジェクト名を ThumbShift から Kasane に改めた（2026-12-20）。識別子は次のとおり:
-  リポジトリ `h-uchiy/kasane`、実行ファイル `kasane.exe`、クレート `kasane-core`（エンジン）と `kasane`（常駐部。どちらも crates.io には公開しない）、
-  設定 `%APPDATA%\Kasane`、ログ `%LOCALAPPDATA%\Kasane`、レジストリ `HKLM\SOFTWARE\Kasane`、レイアウト DLL `kbdkasane.dll`、
-  winget のパッケージ ID `HUchiyama.Kasane`（予定）。
-  名前の衝突の調査: キーボード分野と winget に同名はない。crates.io の `kasane` は他者が取得済み。
-  GitHub には同名が多い（google/kasane、Kakoune のフロントエンドの Yus314/kasane など）。日本の商標（第 9・42 類）は未確認
+- プロジェクト名を ThumbShift から Kasane に改め（2026-12-20）、さらに Morote（諸手）に改めた（2026-12-21）。
+  Kasane は同じ分野（Windows の親指シフト）に同名のソフトがあったため。識別子は次のとおり:
+  リポジトリ `h-uchiy/Morote`、実行ファイル `morote.exe`、クレート `morote-core`（エンジン）と `morote`（常駐部。どちらも crates.io には公開しない）、
+  設定 `%APPDATA%\Morote`、ログ `%LOCALAPPDATA%\Morote`、レジストリ `HKLM\SOFTWARE\Morote`、レイアウト DLL `kbdmorote.dll`、
+  winget のパッケージ ID `HUchiyama.Morote`（予定）。
+  名前の衝突の調査（2026-12-21、ウェブ・GitHub・crates.io）: キー配列・親指シフト・IME の分野に同名はない。
+  crates.io の `morote` は空いている。GitHub には個人の小さなリポジトリがあるだけ。日本の商標（第 9・42 類）は未確認
 
 ## ライセンス（2026-12-17）
 

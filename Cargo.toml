@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/kasane-core", "crates/kasane", "xtask"]
+members = ["crates/morote-core", "crates/morote", "xtask"]
 # 実機検証の使い捨てのコードはワークスペースに含めない
 exclude = ["spikes"]
 
@@ -8,7 +8,7 @@ exclude = ["spikes"]
 version = "0.1.0-alpha.1"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/h-uchiy/Kasane"
+repository = "https://github.com/h-uchiy/Morote"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

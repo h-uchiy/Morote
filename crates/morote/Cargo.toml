@@ -1,6 +1,6 @@
 [package]
-name = "kasane"
-description = "Kasane の常駐部（Windows 専用）"
+name = "morote"
+description = "Morote の常駐部（Windows 専用）"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,7 +10,7 @@ publish = false
 [dependencies]
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
-kasane-core = { path = "../kasane-core" }
+morote-core = { path = "../morote-core" }
 notify = "9.0.1"
 tracing = "0.1.45"
 tracing-appender = "0.2.6"

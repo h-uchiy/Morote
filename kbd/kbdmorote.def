@@ -1,4 +1,4 @@
-LIBRARY KBDKASANE
+LIBRARY KBDMOROTE
 EXPORTS
     KbdLayerDescriptor @1
     KbdNlsLayerDescriptor @2

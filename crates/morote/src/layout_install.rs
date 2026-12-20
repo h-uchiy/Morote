@@ -1,6 +1,6 @@
 //! 独自レイアウトの導入・削除・検出（tasks.md T037、research.md R-05、contracts/cli.md）。
 //!
-//! - 導入: レイアウト DLL を System32 に置き、元の値を `HKLM\SOFTWARE\Kasane` に保存してから、
+//! - 導入: レイアウト DLL を System32 に置き、元の値を `HKLM\SOFTWARE\Morote` に保存してから、
 //!   `HKLM\SYSTEM\CurrentControlSet\Services\i8042prt\Parameters` の `LayerDriver JPN` と `OverrideKeyboard*` を変える。
 //! - 削除: 保存しておいた値に戻し、DLL を再起動のときに消すよう予約する。
 //! - 検出: レジストリが本ソフトの DLL を指しているか、実際に読み込まれているレイアウトが本ソフトのものか。
@@ -12,14 +12,14 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 /// 本ソフトのレイアウト DLL のファイル名。
-pub const DLL_NAME: &str = "kbdkasane.dll";
+pub const DLL_NAME: &str = "kbdmorote.dll";
 /// Windows 標準の日本語キーボードのレイアウト DLL。保存した元の値がないときは、これに戻す（R-05）。
 pub const STANDARD_DLL: &str = "kbd106.dll";
 
 /// 変えるレジストリのキー（`HKLM` の下）。
 pub const LAYOUT_KEY: &str = r"SYSTEM\CurrentControlSet\Services\i8042prt\Parameters";
 /// 元の値を保存するキー（`HKLM` の下）。
-pub const SAVE_KEY: &str = r"SOFTWARE\Kasane";
+pub const SAVE_KEY: &str = r"SOFTWARE\Morote";
 /// 元の値を保存したことを表す値の名前（DWORD 1）。元の値がなかった（値がなかった）ことも保存したことになる。
 pub const SAVED_MARK: &str = "OriginalsSaved";
 
@@ -93,7 +93,7 @@ impl fmt::Display for InstallError {
             ),
             Self::DllNotFound(path) => write!(
                 f,
-                "レイアウト DLL が見つかりません: {}（kasane.exe と同じフォルダに {DLL_NAME} を置いてください）",
+                "レイアウト DLL が見つかりません: {}（morote.exe と同じフォルダに {DLL_NAME} を置いてください）",
                 path.display()
             ),
             Self::File { path, source } => {
@@ -169,7 +169,7 @@ pub fn registry_points_to_us(store: &impl Store) -> Result<bool, InstallError> {
 /// 置くレイアウト DLL の場所: 実行ファイルと同じフォルダ。なければ開発用に、ビルドの出力先（target\kbd）も探す。
 pub fn source_dll() -> Result<PathBuf, InstallError> {
     let exe = std::env::current_exe().map_err(|source| InstallError::File {
-        path: PathBuf::from("kasane.exe"),
+        path: PathBuf::from("morote.exe"),
         source,
     })?;
     let dir = exe.parent().unwrap_or(Path::new("."));
@@ -209,7 +209,7 @@ mod windows_impl {
         GetKeyboardLayout, MAPVK_VSC_TO_VK, MapVirtualKeyExW,
     };
 
-    use kasane_core::encoding::{LEFT_FACE_MODIFIER, RIGHT_FACE_MODIFIER};
+    use morote_core::encoding::{LEFT_FACE_MODIFIER, RIGHT_FACE_MODIFIER};
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(Some(0)).collect()
@@ -283,7 +283,7 @@ mod windows_impl {
 
         fn set(&mut self, key: &str, name: &str, value: &Value) -> Result<(), InstallError> {
             let k = wide(key);
-            // キーがなければ作る（HKLM\SOFTWARE\Kasane）
+            // キーがなければ作る（HKLM\SOFTWARE\Morote）
             let mut handle: HKEY = std::ptr::null_mut();
             // SAFETY: 文字列は NUL 終端。handle は成功したときだけ有効で、すぐに閉じる。
             let code = unsafe {
@@ -421,7 +421,7 @@ mod windows_impl {
         }
     }
 
-    /// 導入する（`kasane layout install`）。
+    /// 導入する（`morote layout install`）。
     pub fn install() -> Result<PathBuf, InstallError> {
         if !is_admin() {
             return Err(InstallError::NotAdmin);
@@ -433,7 +433,7 @@ mod windows_impl {
         Ok(target)
     }
 
-    /// 削除する（`kasane layout uninstall`）。導入されていなければ何もせず `false`。
+    /// 削除する（`morote layout uninstall`）。導入されていなければ何もせず `false`。
     pub fn uninstall() -> Result<bool, InstallError> {
         if !is_admin() {
             return Err(InstallError::NotAdmin);
@@ -597,7 +597,7 @@ mod tests {
         assert!(matches!(value, Some(Value::Str(_)) | None), "{value:?}");
         assert_eq!(
             RegistryStore
-                .get(LAYOUT_KEY, "NoSuchValueForKasaneTest")
+                .get(LAYOUT_KEY, "NoSuchValueForMoroteTest")
                 .unwrap(),
             None
         );

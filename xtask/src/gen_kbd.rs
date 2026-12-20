@@ -1,21 +1,21 @@
 //! `cargo xtask gen-kbd`: レイアウト DLL のデータ表と、代替文字の一覧を生成する（tasks.md T031）。
 //!
 //! 列の作り方は contracts/kbd-encoding.md の「レイアウト DLL の列」のとおり。
-//! - 文字キーの英数の列: `kasane_core::jis`
-//! - 文字キーのかなの列: 配列表（`kasane_core::layout`）
-//! - 仮想修飾キー・濁点キー: `kasane_core::encoding`
+//! - 文字キーの英数の列: `morote_core::jis`
+//! - 文字キーのかなの列: 配列表（`morote_core::layout`）
+//! - 仮想修飾キー・濁点キー: `morote_core::encoding`
 //! - それ以外: `crate::jis106`（日本語 106/109 キーボードの、文字キー以外の表）
 
 use std::fmt::Write as _;
 
 use anyhow::{Result, bail, ensure};
-use kasane_core::encoding::{
+use morote_core::encoding::{
     DAKUTEN_KEY, HANDAKUTEN_KEY, LEFT_FACE_BIT, LEFT_FACE_MODIFIER, MARK_BIT, MARK_MODIFIER,
     RIGHT_FACE_BIT, RIGHT_FACE_MODIFIER, VIRTUAL_KEYS,
 };
-use kasane_core::jis::JIS_KEYS;
-use kasane_core::key::CHAR_KEYS;
-use kasane_core::layout::{InputMode, Layout, Role, char_of, kana_shift_is_jis};
+use morote_core::jis::JIS_KEYS;
+use morote_core::key::CHAR_KEYS;
+use morote_core::layout::{InputMode, Layout, Role, char_of, kana_shift_is_jis};
 
 use crate::jis106::{
     CHAR_KEY_CTRL, CONTROL_ROWS, E0_SCAN_TO_VK, E1_SCAN_TO_VK, KBDALT, KBDCTRL, KBDKANA, KBDSHIFT,
@@ -380,7 +380,7 @@ pub fn substitutes_md(layout: &Layout) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kasane_core::layout::nicola;
+    use morote_core::layout::nicola;
 
     #[test]
     /// 英数では L・R を無視し、M は何も出さない。かなでは L・R・M がそれぞれの列になる。
