@@ -1,11 +1,11 @@
-# 引き継ぎメモ（2026-12-19 更新）
+# 引き継ぎメモ（2026-12-20 更新）
 
 クラウドセッションからローカル（UM790Pro）の Claude Code へ作業を引き継ぐためのメモ。
 決定事項の正本は憲章と仕様であり、本メモはその要約と、仕様に書いていない調査メモである。
 
 ## 現在の状態
 
-- 憲章: `.specify/memory/constitution.md`（v2.0.0、原則 I〜VIII）
+- 憲章: `.specify/memory/constitution.md`（v2.0.1、原則 I〜VIII）
 - MVP 仕様: `specs/001-nicola-mvp/spec.md`（Clarifications 済み、`[NEEDS CLARIFICATION]` なし）
 - 品質チェックリスト: `specs/001-nicola-mvp/checklists/requirements.md`（全項目合格）
 - Spec Kit の進捗: constitution → specify → clarify → plan まで完了。
@@ -38,6 +38,12 @@
   次のフィーチャーでの論点: 管理者権限のインストーラー（MSI 想定）、再起動、Interception の再配布ライセンス、
   Interception が winget にあるか（依存指定できるか）、コード署名と SmartScreen
 - ドキュメント・コメントは日本語、識別子は英語（憲章 原則 VIII）
+- プロジェクト名を ThumbShift から Kasane に改めた（2026-12-20）。識別子は次のとおり:
+  リポジトリ `h-uchiy/kasane`、実行ファイル `kasane.exe`、クレート `kasane-core`（エンジン）と `kasane`（常駐部。どちらも crates.io には公開しない）、
+  設定 `%APPDATA%\Kasane`、ログ `%LOCALAPPDATA%\Kasane`、レジストリ `HKLM\SOFTWARE\Kasane`、レイアウト DLL `kbdkasane.dll`、
+  winget のパッケージ ID `HUchiyama.Kasane`（予定）。
+  名前の衝突の調査: キーボード分野と winget に同名はない。crates.io の `kasane` は他者が取得済み。
+  GitHub には同名が多い（google/kasane、Kakoune のフロントエンドの Yus314/kasane など）。日本の商標（第 9・42 類）は未確認
 
 ## ライセンス（2026-12-17）
 

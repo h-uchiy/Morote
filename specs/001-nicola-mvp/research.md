@@ -88,11 +88,11 @@ Windows 実機でしか確かめられない項目は「暫定」とし、検証
 ## R-05 独自レイアウトの導入・削除・検出（FR-027、FR-028）
 
 - **決定**:
-  - **導入**（`thumbshift layout install`、管理者権限）: レイアウト DLL を `%SystemRoot%\System32` に置く。
+  - **導入**（`kasane layout install`、管理者権限）: レイアウト DLL を `%SystemRoot%\System32` に置く。
     `HKLM\SYSTEM\CurrentControlSet\Services\i8042prt\Parameters` の `LayerDriver JPN` を変える前に、元の値を保存する。
-    保存先は `HKLM\SOFTWARE\ThumbShift` の `OriginalLayerDriver`。そのうえで `LayerDriver JPN` を本ソフトの DLL 名に変える。
+    保存先は `HKLM\SOFTWARE\Kasane` の `OriginalLayerDriver`。そのうえで `LayerDriver JPN` を本ソフトの DLL 名に変える。
     変更は再起動後に反映される旨を表示する。
-  - **削除**（`thumbshift layout uninstall`）: `LayerDriver JPN` を保存しておいた値に戻す。保存値がなければ `kbd106.dll` に戻す。
+  - **削除**（`kasane layout uninstall`）: `LayerDriver JPN` を保存しておいた値に戻す。保存値がなければ `kbd106.dll` に戻す。
     DLL ファイルは使用中で消せないので、再起動後に削除されるよう予約する（`MoveFileEx` の `MOVEFILE_DELAY_UNTIL_REBOOT`）。
   - **検出**（常駐部の起動時）: 次の 2 つを確かめる。
     1. レジストリの `LayerDriver JPN` が本ソフトの DLL を指していること。
@@ -168,7 +168,7 @@ Windows 実機でしか確かめられない項目は「暫定」とし、検証
 ## R-09 設定ファイル（FR-017〜022）
 
 - **決定**:
-  - 形式は TOML。`serde` と `toml` クレートで読む。所在は `%APPDATA%\ThumbShift\config.toml`。
+  - 形式は TOML。`serde` と `toml` クレートで読む。所在は `%APPDATA%\Kasane\config.toml`。
   - 変更の検出は `notify` クレートで行う（Windows では `ReadDirectoryChangesW`）。
     監視するのはファイルではなくフォルダである（エディタは保存時にファイルを置き換えることがある）。
   - 書き込み途中の内容を読まないための対策: 変更通知のあと 100 ms 待ち、通知が来なくなってから読む。
@@ -185,7 +185,7 @@ Windows 実機でしか確かめられない項目は「暫定」とし、検証
 
 ## R-10 ログ（FR-026）
 
-- **決定**: `tracing` と `tracing-subscriber`、`tracing-appender` を使う。ログは `%LOCALAPPDATA%\ThumbShift\logs\` に日ごとのファイルとして書き、7 日分を残す。
+- **決定**: `tracing` と `tracing-subscriber`、`tracing-appender` を使う。ログは `%LOCALAPPDATA%\Kasane\logs\` に日ごとのファイルとして書き、7 日分を残す。
   コンソールから起動したときは、標準エラー出力にも出す。
   打鍵の内容（物理キー、文字）はどのログレベルでも記録しない。
 - **判定の状態遷移の記録（詳細レベル、FR-026）**:

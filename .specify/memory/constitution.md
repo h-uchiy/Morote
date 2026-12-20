@@ -1,28 +1,17 @@
 <!--
 Sync Impact Report
-- Version change: 1.2.0 → 2.0.0（MAJOR: 原則の再定義と、仕様への記述の移動）
-- Modified principles:
-  - IV. 設定ファイルが唯一の真実 — 反映時間・誤り時の動作・バージョン番号など製品の要件を仕様
-    （specs/001-nicola-mvp/spec.md FR-018〜FR-021）に移し、常駐部と GUI の関係という設計の原則に絞った
-  - V. 低遅延・軽量 — 具体的な数値目標は仕様の Success Criteria（SC-002、SC-007）に委ねると明記
-  - VI. 小さく始め、拡張可能に設計する — MVP の範囲と将来の拡張の列挙を仕様に移し、
-    「仕様が予定する拡張をデータ形式や境界で塞がない」という原則に絞った
-  - VII. 設計原則 — SOLID 原則を追加し、「SOLID・DRY・YAGNI」に改名。
-    単一責任の原則を高凝集の記述と統合し、依存性逆転の原則で依存の向きの規定を言い直した
-- Added sections: なし（SOLID は原則 VII 内に追加）
-- 開発ワークフロー・Governance — 「すべての変更はプルリクエストを通す」を削除（開発者が 1 人のため）。
-  CI 通過の要求は残した
-- 技術的制約 — ライセンスを MIT に決定し、Interception の利用条件と参考実装からの流用の制限を追加
-- Removed sections:
-  - 技術的制約の「入力モード（英数/かな）」の項 — 本フィーチャーの方式の決定であるため仕様
-    （FR-011〜FR-013、Clarifications 2026-12-15）に移した
-- Templates: .specify/templates/*.md は原則名を直接参照していないため変更不要
+- Version change: 2.0.0 → 2.0.1（PATCH: プロジェクト名の変更のみ。原則の内容は変えていない）
+- Modified principles: なし
+- 変更点: プロジェクト名を ThumbShift から Kasane に改めた（表題と前文）
+- Added sections: なし
+- Removed sections: なし
+- Templates: .specify/templates/*.md はプロジェクト名を参照していないため変更不要
 - Follow-up TODOs: なし
 -->
 
-# ThumbShift Constitution
+# Kasane Constitution
 
-ThumbShift は Windows 11 上で動作する、同時打鍵（親指シフト系）レイアウトを前提とした
+Kasane は Windows 11 上で動作する、同時打鍵（親指シフト系）レイアウトを前提とした
 キー配列変換ソフトウェアである。本憲章はすべての仕様・計画・実装に優先する。
 
 ## Core Principles
@@ -159,4 +148,4 @@ ThumbShift は Windows 11 上で動作する、同時打鍵（親指シフト系
 - バージョニング: 原則の削除・再定義は MAJOR、原則・節の追加や大幅な拡張は MINOR、
   文言の明確化は PATCH とする。
 
-**Version**: 2.0.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-17
+**Version**: 2.0.1 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-20

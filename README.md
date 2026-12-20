@@ -1,6 +1,6 @@
-# ThumbShift
+# Kasane
 
-Windows 11 向け、同時打鍵（親指シフト系）レイアウト前提のキー配列変換ソフト。
+Windows 11 向け、同時打鍵（親指シフト系）レイアウト前提のキー配列変換ソフト。MVP は NICOLA 配列に対応する。
 
 - 常駐部: Rust + Interception（ドライバレベル）
 - GUI: WinUI 3（設定ファイルを編集する独立プログラム、MVP 対象外）

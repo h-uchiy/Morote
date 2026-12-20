@@ -20,7 +20,7 @@ MVP が動くことを確かめる手順である。自動テストで確かめ�
 ```powershell
 cargo fmt --check
 cargo clippy --workspace -- -D warnings
-cargo test -p thumbshift-core
+cargo test -p kasane-core
 ```
 
 期待する結果: すべて成功する。push 前に必ず実行する（憲章 開発ワークフロー）。主に次を確かめている:
@@ -35,9 +35,9 @@ cargo test -p thumbshift-core
 ```powershell
 cargo xtask gen-kbd          # 配列表からレイアウト DLL のデータ表を生成する
 cargo xtask build-kbd        # レイアウト DLL をビルドする
-cargo build --release -p thumbshift
-cargo test -p thumbshift     # ビルドした DLL を配列表と照合する結合テストを含む
-.\target\release\thumbshift.exe layout install
+cargo build --release -p kasane
+cargo test -p kasane     # ビルドした DLL を配列表と照合する結合テストを含む
+.\target\release\kasane.exe layout install
 ```
 
 期待する結果: 「再起動後に有効になる」と表示され、終了コードは 0。Windows を再起動する。
@@ -46,7 +46,7 @@ cargo test -p thumbshift     # ビルドした DLL を配列表と照合する�
 
 ## 4. 手動検証のシナリオ
 
-`thumbshift run` をコンソールから起動して行う。各シナリオは仕様の受け入れシナリオに対応する。
+`kasane run` をコンソールから起動して行う。各シナリオは仕様の受け入れシナリオに対応する。
 
 | # | 手順 | 期待する結果 | 仕様 |
 |---|---|---|---|
@@ -61,15 +61,15 @@ cargo test -p thumbshift     # ビルドした DLL を配列表と照合する�
 | 9 | `左 Ctrl + 右 Ctrl + F12` を押す。もう一度押す | 素通しになり、もう一度押すと変換に戻る | US2-1〜2 |
 | 10 | 文字キーを押したまま `左 Ctrl + 右 Ctrl + Esc` を押す | 常駐部が終了し、押されたままのキーが残らない | US2-3、SC-005 |
 | 11 | タスクマネージャーで常駐部を強制終了する | 入力が通常どおり届き、押されたままのキーが残らない | FR-025 |
-| 12 | Interception を一時的に外して（または DLL の名前を変えて）`thumbshift run` を起動する | 案内が出て、終了コード 3 で終わる | US5-2 |
-| 13 | `layout uninstall` 後、再起動する前に `thumbshift run` を起動する | 「再起動が必要」と案内され、終了コード 4 で終わる | US5-3 |
+| 12 | Interception を一時的に外して（または DLL の名前を変えて）`kasane run` を起動する | 案内が出て、終了コード 3 で終わる | US5-2 |
+| 13 | `layout uninstall` 後、再起動する前に `kasane run` を起動する | 「再起動が必要」と案内され、終了コード 4 で終わる | US5-3 |
 | 14 | 何も押さずに 5 分置き、タスクマネージャーで CPU 使用率を見る | ほぼ 0%（平均 0.1% 未満） | SC-007 |
 | 15 | 設定ファイルで `log.debug = true` にして文章を入力し、ログを開く | 状態遷移と判定の根拠（t1・t2）が記録されている。キー名・スキャンコード・入力した文字は記録されていない | US5-4、FR-026、SC-011 |
 
 ## 5. 削除
 
 ```powershell
-.\target\release\thumbshift.exe layout uninstall
+.\target\release\kasane.exe layout uninstall
 ```
 
 期待する結果: 「再起動後に元のレイアウトに戻る」と表示される。再起動すると、通常の JIS 配列に戻る。

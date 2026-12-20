@@ -3,7 +3,7 @@
 **Feature**: [spec.md](./spec.md) | **Plan**: [plan.md](./plan.md) | **Date**: 2026-12-18
 
 仕様の Key Entities を、実装で扱う型とデータに落とす。型名は実装時の目安で、Rust の慣習に従う。
-「エンジン」と書いたものは `thumbshift-core` クレートに置き、OS に依存しない（憲章 原則 II）。
+「エンジン」と書いたものは `kasane-core` クレートに置き、OS に依存しない（憲章 原則 II）。
 
 ---
 

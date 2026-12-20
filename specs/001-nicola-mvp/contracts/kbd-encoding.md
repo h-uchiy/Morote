@@ -3,7 +3,7 @@
 **関係する要件**: FR-011〜FR-014 | **決定**: [research.md R-02、R-03](../research.md#r-02-面の符号化-仮想修飾キーで面を表す)
 
 常駐部が Interception で送るキーイベントと、レイアウト DLL がそれをどう解釈するかの約束である。
-両者は同じ値の定義（`thumbshift-core` の `encoding` モジュール）から作る（原則 VII DRY）。
+両者は同じ値の定義（`kasane-core` の `encoding` モジュール）から作る（原則 VII DRY）。
 値は**暫定**であり、実機検証（research.md R-12 の S2・S5）の結果で確定する。
 
 ## 仮想修飾キー
