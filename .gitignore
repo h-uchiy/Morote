@@ -20,3 +20,5 @@ Thumbs.db
 # 実機検証（spike）のビルド成果物と、レジストリの保存値
 /spikes/**/target/
 /spikes/**/out/
+# 親指の友 Mk-2 の DLL の表の書き出し（他者の著作物から作ったデータなので公開しない）
+/spikes/results/kbol_611.txt
