@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/kasane-core", "crates/kasane", "xtask"]
+# 実機検証の使い捨てのコードはワークスペースに含めない
+exclude = ["spikes"]
 
 [workspace.package]
 version = "0.1.0"

@@ -1,0 +1,11 @@
+# 実機検証（spike）: キーボードレイアウト DLL の表を書き出す。製品のコードには流用しない。
+[package]
+name = "kbd-dump"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_LibraryLoader"] }

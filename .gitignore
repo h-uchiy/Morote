@@ -16,3 +16,7 @@ __pycache__/
 # その他
 *.log
 Thumbs.db
+
+# 実機検証（spike）のビルド成果物と、レジストリの保存値
+/spikes/**/target/
+/spikes/**/out/
