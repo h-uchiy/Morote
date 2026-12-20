@@ -1,0 +1,18 @@
+# Rust のビルド成果物
+/target/
+**/*.rs.bk
+
+# 配列表から生成するレイアウト DLL のデータ表（cargo xtask gen-kbd）
+/kbd/generated/
+
+# IDE（RustRover など）
+.idea/
+.vscode/
+
+# Python のキャッシュ（Spec Kit のスクリプト）
+__pycache__/
+*.pyc
+
+# その他
+*.log
+Thumbs.db

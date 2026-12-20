@@ -1,0 +1,3 @@
+[alias]
+# cargo xtask gen-kbd / cargo xtask build-kbd
+xtask = "run --package xtask --"

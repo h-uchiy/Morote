@@ -32,11 +32,11 @@ plan.md の「Source Code」のとおり。エンジンは `crates/kasane-core/`
 **Purpose**: 開発環境とリポジトリの骨格を作る
 
 - [x] T001 開発環境を整える: rustup で Rust stable（`x86_64-pc-windows-msvc`）を入れ、Visual Studio 2022 以降（または Build Tools 2026）の「C++ によるデスクトップ開発」と Windows SDK を入れて `Include\<版>\um\kbd.h` があることを確かめ、Interception を導入して再起動する（specs/001-nicola-mvp/quickstart.md §1）。確かめた版と場所を docs/handoff.md に記録する
-- [ ] T002 ワークスペースを作る: Cargo.toml（members = `crates/kasane-core`、`crates/kasane`、`xtask`、edition 2024、`[workspace.lints]` で clippy の警告を設定）、rust-toolchain.toml（stable）、.gitignore（`target/`、`kbd/generated/`）
-- [ ] T003 [P] エンジンのクレートを作る: crates/kasane-core/Cargo.toml（依存は `serde`、`toml`、`thiserror` だけ。OS に依存するクレートを入れない。原則 II）と crates/kasane-core/src/lib.rs（`key`、`jis`、`layout`、`judge`、`encoding`、`config`、`trace`、`chord`、`injected`、`session` の空のモジュール）
-- [ ] T004 [P] 常駐部のクレートを作る: crates/kasane/Cargo.toml（`kasane-core`、`clap`（derive）、`anyhow`、`notify`、`tracing`、`tracing-subscriber`、`tracing-appender`。`windows-sys` は `[target.'cfg(windows)'.dependencies]`）と crates/kasane/src/main.rs（Windows 以外では「Windows 専用」と表示して終了するだけにし、Linux の CI でもワークスペースがビルドできるようにする）
-- [ ] T005 [P] ビルド補助を作る: xtask/Cargo.toml、xtask/src/main.rs（サブコマンド `gen-kbd`・`build-kbd` の空の入口）、.cargo/config.toml（`xtask` の別名）
-- [ ] T006 [P] CI を作る: .github/workflows/ci.yml（Linux: `cargo fmt --check`、`cargo clippy --workspace -- -D warnings`、`cargo test -p kasane-core`。Windows: `cargo build --workspace`、`cargo clippy --workspace -- -D warnings`）
+- [x] T002 ワークスペースを作る: Cargo.toml（members = `crates/kasane-core`、`crates/kasane`、`xtask`、edition 2024、`[workspace.lints]` で clippy の警告を設定）、rust-toolchain.toml（stable）、.gitignore（`target/`、`kbd/generated/`）
+- [x] T003 [P] エンジンのクレートを作る: crates/kasane-core/Cargo.toml（依存は `serde`、`toml`、`thiserror` だけ。OS に依存するクレートを入れない。原則 II）と crates/kasane-core/src/lib.rs（`key`、`jis`、`layout`、`judge`、`encoding`、`config`、`trace`、`chord`、`injected`、`session` の空のモジュール）
+- [x] T004 [P] 常駐部のクレートを作る: crates/kasane/Cargo.toml（`kasane-core`、`clap`（derive）、`anyhow`、`notify`、`tracing`、`tracing-subscriber`、`tracing-appender`。`windows-sys` は `[target.'cfg(windows)'.dependencies]`）と crates/kasane/src/main.rs（Windows 以外では「Windows 専用」と表示して終了するだけにし、Linux の CI でもワークスペースがビルドできるようにする）
+- [x] T005 [P] ビルド補助を作る: xtask/Cargo.toml、xtask/src/main.rs（サブコマンド `gen-kbd`・`build-kbd` の空の入口）、.cargo/config.toml（`xtask` の別名）
+- [x] T006 [P] CI を作る: .github/workflows/ci.yml（Linux: `cargo fmt --check`、`cargo clippy --workspace -- -D warnings`、`cargo test -p kasane-core`。Windows: `cargo build --workspace`、`cargo clippy --workspace -- -D warnings`）
 
 ---
 
@@ -63,11 +63,11 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 
 ### エンジンの基本の型
 
-- [ ] T017 [P] crates/kasane-core/src/key.rs に物理キーとキーイベントの型を作る: `PhysicalKey`（data-model.md §1 `PhysicalKey.code`、`PhysicalKey.extended`）、名前とスキャンコードの対応表（位置コード `E01`〜`B11` と `Muhenkan`・`Henkan`・`LeftCtrl`・`RightCtrl`・`Esc`・`F1`〜`F12` など。この 1 か所にだけ定義する）、文字キーか・修飾キー（Shift・Ctrl・Alt・Windows）かの判定、`KeyEvent`（data-model.md §2 `KeyEvent.key`、`KeyEvent.action`、`KeyEvent.time`）。名前とスキャンコードの往復の単体テストを先に書く
-- [ ] T018 [P] crates/kasane-core/src/jis.rs に JIS 配列（OADG 109A）の表を作る: 文字キーごとの英数（Shift なし・あり）とかな（Shift なし・あり）。レイアウト DLL の英数の列と修飾なしの列の唯一の定義になる（FR-012、FR-013、SC-009）
-- [ ] T019 [P] crates/kasane-core/src/trace.rs に記録の型を作る: `KeyKind`（data-model.md §10 キーの種類）、`PendingState`、`TraceEvent`（data-model.md §10 `TraceEvent.Input`、`Transition`、`Decision`、`Emit`、`RepeatStopped`、`Injected`、`Timing`。`PhysicalKey` と文字を持つフィールドを置かない）、`TraceSink` トレイト、`NoTrace`（contracts/engine-api.md）
-- [ ] T020 [P] crates/kasane-core/src/config.rs に設定の型と既定値を作る: `Config` と `JudgeConfig`（data-model.md §7 `Config.version`、`Config.judge.time_ms`、`Config.judge.sequential_factor`、`Config.thumb.left`、`Config.thumb.right`、`Config.toggle.keys`、`Config.log.debug`）、`Default` の実装、`DEFAULT_CONFIG_TOML`（contracts/config-file.md の既定の内容）。解析は US4 で作る
-- [ ] T021 crates/kasane-core/tests/common/mod.rs に判定テストの補助関数を作る: contracts/engine-api.md の「テストの形式」の表（時刻・入力・期待する出力）を読み、`Judge` に流して出力を比べる（T017 に依存）
+- [x] T017 [P] crates/kasane-core/src/key.rs に物理キーとキーイベントの型を作る: `PhysicalKey`（data-model.md §1 `PhysicalKey.code`、`PhysicalKey.extended`）、名前とスキャンコードの対応表（位置コード `E01`〜`B11` と `Muhenkan`・`Henkan`・`LeftCtrl`・`RightCtrl`・`Esc`・`F1`〜`F12` など。この 1 か所にだけ定義する）、文字キーか・修飾キー（Shift・Ctrl・Alt・Windows）かの判定、`KeyEvent`（data-model.md §2 `KeyEvent.key`、`KeyEvent.action`、`KeyEvent.time`）。名前とスキャンコードの往復の単体テストを先に書く
+- [x] T018 [P] crates/kasane-core/src/jis.rs に JIS 配列（OADG 109A）の表を作る: 文字キーごとの英数（Shift なし・あり）とかな（Shift なし・あり）。レイアウト DLL の英数の列と修飾なしの列の唯一の定義になる（FR-012、FR-013、SC-009）
+- [x] T019 [P] crates/kasane-core/src/trace.rs に記録の型を作る: `KeyKind`（data-model.md §10 キーの種類）、`PendingState`、`TraceEvent`（data-model.md §10 `TraceEvent.Input`、`Transition`、`Decision`、`Emit`、`RepeatStopped`、`Injected`、`Timing`。`PhysicalKey` と文字を持つフィールドを置かない）、`TraceSink` トレイト、`NoTrace`（contracts/engine-api.md）
+- [x] T020 [P] crates/kasane-core/src/config.rs に設定の型と既定値を作る: `Config` と `JudgeConfig`（data-model.md §7 `Config.version`、`Config.judge.time_ms`、`Config.judge.sequential_factor`、`Config.thumb.left`、`Config.thumb.right`、`Config.toggle.keys`、`Config.log.debug`）、`Default` の実装、`DEFAULT_CONFIG_TOML`（contracts/config-file.md の既定の内容）。解析は US4 で作る
+- [x] T021 crates/kasane-core/tests/common/mod.rs に判定テストの補助関数を作る: contracts/engine-api.md の「テストの形式」の表（時刻・入力・期待する出力）を読み、`Judge` に流して出力を比べる（T017 に依存）
 
 **Checkpoint**: 方式の前提が確定し、エンジンの基本の型がそろった
 

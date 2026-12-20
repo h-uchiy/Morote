@@ -1,0 +1,13 @@
+[package]
+name = "xtask"
+description = "Kasane のビルド補助（cargo xtask gen-kbd / build-kbd）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+anyhow = "1.0.105"
+
+[lints]
+workspace = true
