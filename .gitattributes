@@ -1,0 +1,14 @@
+# 改行は、各自の core.autocrlf の設定によらず、リポジトリ側で決める。
+# 基本は作業ツリーでも LF にする（rustfmt、bash、Linux の CI と揃える）。
+* text=auto eol=lf
+
+# cmd.exe は LF だけのバッチファイルを読み違えることがあるので CRLF にする。
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# バイナリは変換しない。
+*.dll binary
+*.exe binary
+*.gif binary
+*.png binary
+*.pyc binary

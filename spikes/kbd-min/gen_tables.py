@@ -155,4 +155,6 @@ for vk, typ, cur, sw, normal, alt in nls:
     w(f"      {{ {params(alt)} }} }},")
 w("};\n")
 w(f"#define NUM_VK_TO_F {len(nls)}")
+# Windows でも UTF-8・LF で書く（cl は /utf-8 で読む。改行は .gitattributes で LF に決めている）
+sys.stdout.reconfigure(encoding="utf-8", newline="\n")
 print("\n".join(out))
