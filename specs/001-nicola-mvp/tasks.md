@@ -128,7 +128,7 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 - [x] T045 [US2] crates/kasane-core/src/injected.rs に送った押下の記録と一括解放を作る（data-model.md §8 `Session.injected_down`）。T042 を通す
 - [x] T046 [US2] crates/kasane-core/src/session.rs に状態を加える: data-model.md §8 の `Active` / `Bypassed` / `Failsafe`、キー操作の検出、送った押下の記録、`release_all`、`Control::Exit`。T043 を通す（T044、T045 に依存）
 - [x] T047 [US2] crates/kasane/src/interception.rs と crates/kasane/src/resident.rs に終了の処理を作る: `Control::Exit` を受けたら一括解放のストロークを送ってからフィルタを外し、コンテキストを破棄して終了コード 0 で終わる（FR-024）。`SetConsoleCtrlHandler` で Ctrl+C を受けたら `release_all` してから同じ手順で終わる。パニックフックで `release_all` のストロークを送って素通しにする（FR-025）（T046 に依存）。2026-12-21: パニックフックではなく、セッションの処理ごとに `catch_unwind` で受ける（`interception::guarded`）。途中まで作ったストロークは捨て、送ったキーを解放して `Failsafe` にする
-- [ ] T048 [US2] quickstart.md のシナリオ 1、9〜11 を実行し、結果を specs/001-nicola-mvp/checklists/manual-results.md に記録する（SC-005）
+- [x] T048 [US2] quickstart.md のシナリオ 1、9〜11 を実行し、結果を specs/001-nicola-mvp/checklists/manual-results.md に記録する（SC-005）。2026-12-21: すべて期待どおり
 
 **Checkpoint**: 安全に止められる。ここから日常の入力で試してよい
 
