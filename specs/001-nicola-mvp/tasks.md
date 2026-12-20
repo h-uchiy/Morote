@@ -53,13 +53,13 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 - [x] T007 S1: spikes/kbd-min/ に最小の検証用レイアウト DLL（C、`kbd.h`。独自の修飾ビット 1 つと、かなの列だけを持つ）と、`LayerDriver JPN` を書き換えて元に戻す spikes/kbd-min/install.ps1 を作る。Windows 11 で読み込まれるか（メモリ整合性（HVCI）が有効な場合を含む）、`OverrideKeyboard*` の変更が要るか、かなロックが Microsoft IME のかな入力モードに連動するかを確かめる。Mk-2 のソースは流用しない
 - [x] T008 S2・S4: spikes/inject/（Rust、`interception.dll` を実行時に読み込む）で「仮想修飾キー押下 → 文字キー押下 → 仮想修飾キー解放」を送り、3 面とも意図した文字になるかを、メモ帳・Edge・Word・Windows Terminal・エクスプローラーで確かめる。キーボードを 2 台つなぎ、押したキーボードと別のキーボードに送っても文字と押下・解放の対応が正しいかも確かめる（research.md R-06）。Teams は開発機に入っていないので、MVP の完成後に Teams のある PC で T052 と一緒に確かめる（2026-12-20 に決定）（T007 に依存）
 - [ ] T009 S3: spikes/inject/ を使い、キー操作・言語バーのクリック・ウィンドウ切替で入力モードを変えた直後の打鍵が入力モードどおりになるかを、各操作 20 回程度で確かめる（T008 に依存）
-- [ ] T010 S5: Mk-2 で濁音の入力時に未確定文字列が確定することを再現し、research.md R-03 の候補 1〜3 を spikes/kbd-min/ で試して、確定が起きない方式を選ぶ。あわせて、PowerShell の英数入力で打鍵のたびに余分な文字（暫定の VK `0x98` などでは「@」）が入らない仮想修飾キーの VK を選ぶ（research.md の S2・S4 の結果）（T008 に依存）
+- [ ] T010 S5: Mk-2 で濁音の入力時に未確定文字列が確定することを再現し、research.md R-03 の候補 1〜3 を spikes/kbd-min/ で試して、確定が起きない方式を選ぶ。あわせて、PowerShell の英数入力で打鍵のたびに余分な文字（暫定の VK `0x98` などでは「@」）が入らない仮想修飾キーの VK を選ぶ（research.md の S2・S4 の結果）（T008 に依存）。VK の選択は 2026-12-20 に済んだ（`0xC1`・`0xC2`。research.md R-02）。残りは濁音の確定の再現と R-03 の方式の選択
 - [ ] T011 [P] S6: 32 ビットのアプリで、spikes/kbd-min/ の DLL による入力が 64 ビットのアプリと同じになるかを確かめ、WOW64 用の DLL が要るかを決める（T007 に依存）
 - [ ] T012 [P] S7: spikes/inject/ に計測を加え、`timeBeginPeriod(1)` のもとで `interception_wait_with_timeout` の期限の遅れを 1,000 回以上測り、99 パーセンタイルが 5 ms 以内かを確かめる（Interception だけに依存）
 - [x] T013 [P] S8: クロス署名のドライバを信頼しない新しい方針のもとで Interception が読み込まれるかを確かめる: `Microsoft-Windows-CodeIntegrity/Operational` のイベントログ、評価の期間か強制か、許可リストに入っているか。可能なら、新しく入れた Windows 11 でも導入を試す（research.md R-06）
 - [x] T014 [P] S9: spikes/sendinput/ で、`SendInput` のスキャンコード指定（`KEYEVENTF_SCANCODE`）で送った「仮想修飾キー + 文字キー」が、spikes/kbd-min/ の DLL を通って意図した面の文字になるかを確かめる（将来のキーフック型の前提。MVP の合否には関わらない。research.md R-15）（T007 に依存）
 - [ ] T015 S1〜S9 の結果を specs/001-nicola-mvp/research.md の R-12 に追記し、R-02・R-03・R-04・R-05・R-06・R-07 の「暫定」とリスクを確定する
-- [ ] T016 specs/001-nicola-mvp/contracts/kbd-encoding.md の仮想修飾キーのスキャンコード・VK・修飾ビットと、濁点・半濁点キーの方式を確定値に改める（T015 に依存）
+- [ ] T016 specs/001-nicola-mvp/contracts/kbd-encoding.md の仮想修飾キーのスキャンコード・修飾ビットと、濁点・半濁点キーの方式を確定値に改める。VK は `0xC1`・`0xC2` に決めた（2026-12-20）。スキャンコードは、Windows が USB キーボード（HID）の入力をスキャンコードに変える表で、どのキーにも使われていないものから選ぶ（今の `0x6B`・`0x6C` は F20・F21 のキーが送る値なので使わない）（T015 に依存）
 
 ### エンジンの基本の型
 

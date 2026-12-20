@@ -1,6 +1,6 @@
 ﻿# 実機検証（spike）S1・S9: 検証用レイアウトが有効かを確かめ、SendInput で面の文字を試す。管理者権限は要らない。
 #
-# 1. 今のレジストリの値と、実際に読み込まれているレイアウトが検証用のものか（スキャンコード 0x6B が VK 0x99 になるか）を表示する。
+# 1. 今のレジストリの値と、実際に読み込まれているレイアウトが検証用のものか（スキャンコード 0x6C が VK 0xC1 になるか）を表示する。
 # 2. -Send を付けると、5 秒後に、前面のウィンドウへ「仮想修飾キー押下 → A の位置のキー押下 → 仮想修飾キー解放 → A の解放」を
 #    N・L・R の面の順に SendInput（スキャンコード指定）で送る。
 #    かな入力なら「ちをん」（N = JIS かなの「ち」、L = 「を」、R = 「ん」）、英数入力なら「aaa」になれば合格。
@@ -30,9 +30,9 @@ $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\i8042prt\Parameters'
 $p = Get-ItemProperty -Path $key
 Write-Host ("LayerDriver JPN = {0}, OverrideKeyboardIdentifier = {1}, Type = {2}, Subtype = {3:x}" -f $p.'LayerDriver JPN', $p.OverrideKeyboardIdentifier, $p.OverrideKeyboardType, $p.OverrideKeyboardSubtype)
 $hkl = [KasaneSpike]::GetKeyboardLayout(0)
-$vk = [KasaneSpike]::MapVirtualKeyExW(0x6B, 1, $hkl)   # MAPVK_VSC_TO_VK
-Write-Host ("HKL = 0x{0:x}, スキャンコード 0x6B → VK 0x{1:x}" -f $hkl.ToInt64(), $vk)
-if ($vk -eq 0x99) { Write-Host '検証用レイアウトが読み込まれています。' } else { Write-Host '検証用レイアウトは読み込まれていません（kbd106.dll なら VK 0x83 = F20）。' }
+$vk = [KasaneSpike]::MapVirtualKeyExW(0x6C, 1, $hkl)   # MAPVK_VSC_TO_VK
+Write-Host ("HKL = 0x{0:x}, スキャンコード 0x6C → VK 0x{1:x}" -f $hkl.ToInt64(), $vk)
+if ($vk -eq 0xC1) { Write-Host '検証用レイアウトが読み込まれています。' } else { Write-Host '検証用レイアウトは読み込まれていません（kbd106.dll なら VK 0x84 = F21。0x99 なら前の版の検証用レイアウト）。' }
 
 if ($Send) {
     Write-Host '5 秒以内に、メモ帳などの入力欄を前面にしてください……'

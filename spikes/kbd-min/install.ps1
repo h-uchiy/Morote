@@ -29,7 +29,16 @@ if (Test-Path $backup) {
     $saved.GetEnumerator() | ForEach-Object { Write-Host ("  {0} = {1}" -f $_.Key, $_.Value) }
 }
 
-Copy-Item -Force $dll (Join-Path $env:SystemRoot 'System32\kbdkspk.dll')
+$target = Join-Path $env:SystemRoot 'System32\kbdkspk.dll'
+try {
+    Copy-Item -Force $dll $target
+} catch {
+    # 読み込まれている DLL は上書きできないが、名前は変えられる。古いものは再起動の後に消してよい
+    $old = "$target.old-$(Get-Date -Format yyyyMMddHHmmss)"
+    Rename-Item -Path $target -NewName (Split-Path $old -Leaf)
+    Write-Host "使用中の DLL の名前を変えました（再起動の後に消してかまいません）: $old"
+    Copy-Item -Force $dll $target
+}
 Set-ItemProperty -Path $key -Name 'LayerDriver JPN' -Value 'kbdkspk.dll' -Type String
 Set-ItemProperty -Path $key -Name 'OverrideKeyboardIdentifier' -Value 'PCAT_106KEY' -Type String
 Set-ItemProperty -Path $key -Name 'OverrideKeyboardType' -Value 7 -Type DWord

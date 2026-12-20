@@ -37,8 +37,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     WH_KEYBOARD_LL, WM_QUIT,
 };
 
-/// 検証用レイアウトの仮想修飾キー（contracts/kbd-encoding.md の暫定値）: (スキャンコード, VK)
-const FACES: [(u16, i32); 3] = [(0x6A, 0x98), (0x6B, 0x99), (0x6C, 0x9B)];
+/// 検証用レイアウトの仮想修飾キー: (スキャンコード, VK)。VK は spikes/kbd-min/gen_tables.py と同じ値にする
+/// （PowerShell の「@」を比べるため、面ごとに違う種類の VK にしている。T010）。
+const FACES: [(u16, i32); 3] = [(0x6A, 0x98), (0x6B, 0x83), (0x6C, 0xC1)];
 const FACE_NAMES: [&str; 3] = ["N", "L", "R"];
 /// A の位置のキー（C01）
 const KEY_A: u16 = 0x1E;
