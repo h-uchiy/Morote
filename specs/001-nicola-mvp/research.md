@@ -266,6 +266,18 @@ S1・S2・S5 が不合格なら方式を見直す。S8 が不合格でも MVP �
 
 ### 検証の結果
 
+#### S1・S9（2026-12-20、開発機）: 合格
+
+- 環境: S8 と同じ（Windows 11 Home 10.0.26300、HVCI 有効、親指の友 Mk-2 を導入済み）。
+- 方法: spikes/kbd-min/ の検証用レイアウト DLL `kbdkspk.dll`（`kbd106.dll` の表に仮想修飾キー `0x6A`〜`0x6C` と 3 面の列を足したもの）を
+  `install.ps1` で導入した（`LayerDriver JPN = kbdkspk.dll`、`OverrideKeyboardIdentifier = PCAT_106KEY`、Type 7、Subtype 2）。
+  再起動後に `check.ps1` と `check.ps1 -Send` で確かめ、`uninstall.ps1` と再起動で Mk-2 の設定に戻した。
+- S1: HVCI 有効の状態で独自レイアウトが読み込まれた。普通の打鍵は JIS 配列どおりで、かなロックは Microsoft IME のかな入力モードに連動した。
+- S9: `SendInput` のスキャンコード指定で送った「仮想修飾キー + 文字キー」が、かな入力では N・L・R の面の文字（「ちをん」）、
+  英数入力では面によらず英字（「aaa」）になった。
+- 残る不確かさ: `OverrideKeyboard*` は今回すべて書き換えたので、`LayerDriver JPN` だけの変更で足りるかは確かめていない。
+  確かめるか、製品の導入（T037）でも同じ 4 つの値を保存して書き換えて元に戻すかを、T015 で決める。
+
 #### S8（2026-12-20、開発機）: 合格（ただし新しく入れた環境では未確認）
 
 - 環境: Windows 11 Home 10.0.26300、メモリ整合性（HVCI）有効（`Win32_DeviceGuard` の `SecurityServicesRunning` = 2）。
