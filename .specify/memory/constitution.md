@@ -1,11 +1,13 @@
 <!--
 Sync Impact Report
-- Version change: 2.0.1 → 2.0.2（PATCH: プロジェクト名の変更のみ。原則の内容は変えていない）
+- Version change: 2.0.2 → 2.0.3（PATCH: 文言の明確化。原則の内容は変えていない）
 - Modified principles: なし
-- 変更点: プロジェクト名を Kasane から Morote に改めた（表題と前文）。Kasane は同じ分野に同名のソフトがあったため
+- 変更点: 技術的制約の interception.dll の扱いを「静的リンクしない。同梱する場合は…、同梱しない場合は入手の手順を案内する」に改めた。
+  配布物に Interception を同梱しないと決めた（docs/versioning.md）ことと、「同梱する（MUST）」の文言が食い違っていたため
+  （specs/002-tray-resident の /speckit-analyze の指摘 D1）
 - Added sections: なし
 - Removed sections: なし
-- Templates: .specify/templates/*.md はプロジェクト名を参照していないため変更不要
+- Templates: .specify/templates/*.md は該当の文言を参照していないため変更不要
 - Follow-up TODOs: なし
 -->
 
@@ -119,8 +121,9 @@ Morote は Windows 11 上で動作する、同時打鍵（親指シフト系）�
     - Interception ドライバとの通信は、`interception.dll` とその API のみで行う（MUST）。
       ドライバとの通信を自前で実装してはならない（MUST NOT）。非商用でドライバ・インストーラーを
       再配布できる条件がこれであるため。
-    - `interception.dll` は静的リンクせず、独立した DLL として同梱する（MUST）。
-      同梱時は LGPL-3.0 の本文と Interception のソースの入手先を添える。
+    - `interception.dll` は静的リンクしてはならない（MUST NOT）。同梱する場合は独立した DLL として同梱し、
+      LGPL-3.0 の本文と Interception のソースの入手先を添える（MUST）。同梱しない場合は、
+      利用者が Interception の配布元から入手する手順を文書で案内する（MUST）。
     - Interception の「商用」の範囲はライセンス文書で定義されていない。配布物の README 等に、
       Interception は非商用のみ無償であり、商用利用には Interception の商用ライセンスが必要である旨を明記する。
   - MIT と両立しないライセンスのコードを取り込んではならない（MUST NOT）。参考実装のうち、
@@ -148,4 +151,4 @@ Morote は Windows 11 上で動作する、同時打鍵（親指シフト系）�
 - バージョニング: 原則の削除・再定義は MAJOR、原則・節の追加や大幅な拡張は MINOR、
   文言の明確化は PATCH とする。
 
-**Version**: 2.0.2 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-21
+**Version**: 2.0.3 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-21

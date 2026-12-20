@@ -5,7 +5,7 @@
 
 ## 現在の状態
 
-- 憲章: `.specify/memory/constitution.md`（v2.0.2、原則 I〜VIII）
+- 憲章: `.specify/memory/constitution.md`（v2.0.3、原則 I〜VIII）
 - MVP 仕様: `specs/001-nicola-mvp/spec.md`（Clarifications 済み、`[NEEDS CLARIFICATION]` なし）
 - 品質チェックリスト: `specs/001-nicola-mvp/checklists/requirements.md`（全項目合格）
 - Spec Kit の進捗（2026-12-21）: constitution → specify → clarify → plan → tasks → implement。
