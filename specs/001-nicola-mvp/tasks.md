@@ -118,16 +118,16 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T041 [P] [US2] crates/kasane-core/src/chord.rs の単体テストを書く: 緊急脱出（`LeftCtrl + RightCtrl + Esc`、固定）と切替（data-model.md §7 `Config.toggle.keys`）の同時押しの検出。押す順序によらないこと、余分なキーが混じったときの扱い、キーリピートで二重に検出しないこと、操作を成立させた最後のキーの押下と解放を握りつぶし、それより前に押したキーの解放は握りつぶさないこと（FR-024、data-model.md §8）
-- [ ] T042 [P] [US2] crates/kasane-core/src/injected.rs の単体テストを書く: 送った押下と解放の記録（data-model.md §8 `Session.injected_down`）と、一括解放で記録中のキーの解放がすべて作られること
-- [ ] T043 [US2] crates/kasane-core/tests/session.rs に状態のテストを加える: 切替で判定待ちのキーを確定してから `Bypassed` になり、以後はそのまま出力すること、もう一度で `Active` に戻ること、緊急脱出で一括解放のストロークと `Control::Exit` が返ること（設定の内容によらない。FR-024）、切替・緊急脱出の最後のキー（F12・Esc）が出力されないこと、`release_all` で `Failsafe` になり以後はそのまま出力すること（FR-025）、`Bypassed` に移るときに送ったまま解放していないキーが解放されること
+- [x] T041 [P] [US2] crates/kasane-core/src/chord.rs の単体テストを書く: 緊急脱出（`LeftCtrl + RightCtrl + Esc`、固定）と切替（data-model.md §7 `Config.toggle.keys`）の同時押しの検出。押す順序によらないこと、余分なキーが混じったときの扱い、キーリピートで二重に検出しないこと、操作を成立させた最後のキーの押下と解放を握りつぶし、それより前に押したキーの解放は握りつぶさないこと（FR-024、data-model.md §8）
+- [x] T042 [P] [US2] crates/kasane-core/src/injected.rs の単体テストを書く: 送った押下と解放の記録（data-model.md §8 `Session.injected_down`）と、一括解放で記録中のキーの解放がすべて作られること
+- [x] T043 [US2] crates/kasane-core/tests/session.rs に状態のテストを加える: 切替で判定待ちのキーを確定してから `Bypassed` になり、以後はそのまま出力すること、もう一度で `Active` に戻ること、緊急脱出で一括解放のストロークと `Control::Exit` が返ること（設定の内容によらない。FR-024）、切替・緊急脱出の最後のキー（F12・Esc）が出力されないこと、`release_all` で `Failsafe` になり以後はそのまま出力すること（FR-025）、`Bypassed` に移るときに送ったまま解放していないキーが解放されること
 
 ### Implementation for User Story 2
 
-- [ ] T044 [US2] crates/kasane-core/src/chord.rs にキー操作の検出と、操作に使ったキーの握りつぶしを作る（research.md R-11、data-model.md §8）。T041 を通す
-- [ ] T045 [US2] crates/kasane-core/src/injected.rs に送った押下の記録と一括解放を作る（data-model.md §8 `Session.injected_down`）。T042 を通す
-- [ ] T046 [US2] crates/kasane-core/src/session.rs に状態を加える: data-model.md §8 の `Active` / `Bypassed` / `Failsafe`、キー操作の検出、送った押下の記録、`release_all`、`Control::Exit`。T043 を通す（T044、T045 に依存）
-- [ ] T047 [US2] crates/kasane/src/interception.rs と crates/kasane/src/resident.rs に終了の処理を作る: `Control::Exit` を受けたら一括解放のストロークを送ってからフィルタを外し、コンテキストを破棄して終了コード 0 で終わる（FR-024）。`SetConsoleCtrlHandler` で Ctrl+C を受けたら `release_all` してから同じ手順で終わる。パニックフックで `release_all` のストロークを送って素通しにする（FR-025）（T046 に依存）
+- [x] T044 [US2] crates/kasane-core/src/chord.rs にキー操作の検出と、操作に使ったキーの握りつぶしを作る（research.md R-11、data-model.md §8）。T041 を通す
+- [x] T045 [US2] crates/kasane-core/src/injected.rs に送った押下の記録と一括解放を作る（data-model.md §8 `Session.injected_down`）。T042 を通す
+- [x] T046 [US2] crates/kasane-core/src/session.rs に状態を加える: data-model.md §8 の `Active` / `Bypassed` / `Failsafe`、キー操作の検出、送った押下の記録、`release_all`、`Control::Exit`。T043 を通す（T044、T045 に依存）
+- [x] T047 [US2] crates/kasane/src/interception.rs と crates/kasane/src/resident.rs に終了の処理を作る: `Control::Exit` を受けたら一括解放のストロークを送ってからフィルタを外し、コンテキストを破棄して終了コード 0 で終わる（FR-024）。`SetConsoleCtrlHandler` で Ctrl+C を受けたら `release_all` してから同じ手順で終わる。パニックフックで `release_all` のストロークを送って素通しにする（FR-025）（T046 に依存）。2026-12-21: パニックフックではなく、セッションの処理ごとに `catch_unwind` で受ける（`interception::guarded`）。途中まで作ったストロークは捨て、送ったキーを解放して `Failsafe` にする
 - [ ] T048 [US2] quickstart.md のシナリオ 1、9〜11 を実行し、結果を specs/001-nicola-mvp/checklists/manual-results.md に記録する（SC-005）
 
 **Checkpoint**: 安全に止められる。ここから日常の入力で試してよい

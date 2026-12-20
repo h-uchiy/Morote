@@ -1,12 +1,12 @@
 //! セッションのテスト（tasks.md T025、contracts/engine-api.md の「セッション」）。
 //!
-//! この段階では状態は `Active` だけ。判定と符号化を通したストロークが返ることを確かめる。
+//! 判定と符号化を通したストロークが返ること（T025）と、切替・緊急脱出・一括解放の状態（T043、data-model.md §8）を確かめる。
 
 use kasane_core::config::Config;
 use kasane_core::encoding::{DAKUTEN_KEY, MARK_MODIFIER, RIGHT_FACE_MODIFIER, RawStroke};
 use kasane_core::key::{KeyAction, KeyEvent, PhysicalKey};
 use kasane_core::layout::nicola;
-use kasane_core::session::{Control, Session};
+use kasane_core::session::{Control, Session, SessionState};
 use kasane_core::trace::NoTrace;
 
 const MS: u64 = 1000;
@@ -111,4 +111,189 @@ fn output_is_appended() {
         out,
         [RawStroke::press(key("Esc")), RawStroke::release(key("Esc"))]
     );
+}
+
+/// キーイベントを 1 つ渡し、指示とストロークを返す。
+fn step(
+    session: &mut Session,
+    name: &str,
+    action: KeyAction,
+    time_ms: u64,
+) -> (Control, Vec<RawStroke>) {
+    let mut out = Vec::new();
+    let event = KeyEvent {
+        key: key(name),
+        action,
+        time: time_ms * MS,
+    };
+    let control = session.on_input(event, &mut out);
+    (control, out)
+}
+
+fn sorted(mut strokes: Vec<RawStroke>) -> Vec<RawStroke> {
+    strokes.sort_by_key(|s| (s.key, s.action == KeyAction::Release));
+    strokes
+}
+
+#[test]
+/// 切替: 判定待ちのキーを確定してから素通しになり、送ったキー（Ctrl）を解放する。F12 は届けない。もう一度で変換に戻る。
+fn toggle_flushes_pending_then_bypasses_and_back() {
+    let mut s = session();
+    assert!(
+        input(&mut s, "C01", KeyAction::Press, 0).is_empty(),
+        "判定待ち"
+    );
+    let lc = input(&mut s, "LeftCtrl", KeyAction::Press, 10);
+    let rc = input(&mut s, "RightCtrl", KeyAction::Press, 11);
+    assert!(lc.contains(&RawStroke::press(key("LeftCtrl"))), "{lc:?}");
+    assert_eq!(rc, [RawStroke::press(key("RightCtrl"))]);
+    let (control, out) = step(&mut s, "F12", KeyAction::Press, 12);
+    assert_eq!(control, Control::Continue);
+    assert_eq!(s.state(), SessionState::Bypassed);
+    // C01 は Ctrl を押したときに確定済み（FR-008）か、ここで確定する。どちらでも、送ったキーはすべて解放される
+    assert!(
+        !out.contains(&RawStroke::press(key("F12"))),
+        "F12 は届けない"
+    );
+    assert!(out.contains(&RawStroke::release(key("LeftCtrl"))));
+    assert!(out.contains(&RawStroke::release(key("RightCtrl"))));
+    assert!(out.contains(&RawStroke::release(key("C01"))));
+    assert_eq!(s.next_deadline(), None);
+    // F12 の解放も届けない。Ctrl の解放は素通し
+    assert!(input(&mut s, "F12", KeyAction::Release, 20).is_empty());
+    assert_eq!(
+        input(&mut s, "RightCtrl", KeyAction::Release, 21),
+        [RawStroke::release(key("RightCtrl"))]
+    );
+    assert_eq!(
+        input(&mut s, "LeftCtrl", KeyAction::Release, 22),
+        [RawStroke::release(key("LeftCtrl"))]
+    );
+    // 素通しでは、文字キーも親指キーもそのまま
+    assert_eq!(
+        input(&mut s, "Henkan", KeyAction::Press, 30),
+        [RawStroke::press(key("Henkan"))]
+    );
+    assert_eq!(
+        input(&mut s, "C02", KeyAction::Press, 31),
+        [RawStroke::press(key("C02"))]
+    );
+    assert_eq!(s.next_deadline(), None);
+    input(&mut s, "C02", KeyAction::Release, 40);
+    input(&mut s, "Henkan", KeyAction::Release, 41);
+    // もう一度で変換に戻る
+    input(&mut s, "LeftCtrl", KeyAction::Press, 50);
+    input(&mut s, "RightCtrl", KeyAction::Press, 51);
+    let (_, out) = step(&mut s, "F12", KeyAction::Press, 52);
+    assert_eq!(s.state(), SessionState::Active);
+    assert!(out.is_empty(), "{out:?}");
+    input(&mut s, "F12", KeyAction::Release, 53);
+    input(&mut s, "RightCtrl", KeyAction::Release, 54);
+    input(&mut s, "LeftCtrl", KeyAction::Release, 55);
+    assert!(
+        input(&mut s, "C01", KeyAction::Press, 100).is_empty(),
+        "また判定待ちになる"
+    );
+    assert_eq!(s.next_deadline(), Some(150 * MS));
+}
+
+#[test]
+/// 素通しに移るとき、判定待ちの文字キーは確定してから解放する（押下と解放が対になる）。
+fn toggle_with_custom_keys_flushes_pending_char() {
+    let mut config = Config::default();
+    config.toggle.keys = vec![key("F11"), key("F12")];
+    let mut s = Session::new(&config, nicola(), Box::new(NoTrace));
+    assert!(
+        input(&mut s, "C01", KeyAction::Press, 0).is_empty(),
+        "判定待ち"
+    );
+    let f11 = input(&mut s, "F11", KeyAction::Press, 10);
+    // F11 の押下で C01 が確定し、F11 が届く
+    assert_eq!(
+        f11,
+        [RawStroke::press(key("C01")), RawStroke::press(key("F11"))]
+    );
+    let (_, out) = step(&mut s, "F12", KeyAction::Press, 11);
+    assert_eq!(s.state(), SessionState::Bypassed);
+    assert_eq!(
+        sorted(out),
+        sorted(vec![
+            RawStroke::release(key("C01")),
+            RawStroke::release(key("F11"))
+        ])
+    );
+    // 離したときの C01 の解放は素通し（重ねて解放しても害はない）
+    assert_eq!(
+        input(&mut s, "C01", KeyAction::Release, 20),
+        [RawStroke::release(key("C01"))]
+    );
+}
+
+#[test]
+/// 緊急脱出: 送ったまま解放していないキーをすべて解放して `Exit`。Esc は届けない。設定によらない。
+fn emergency_releases_everything_and_exits() {
+    let mut config = Config::default();
+    config.toggle.keys = vec![key("F11"), key("F12")];
+    let mut s = Session::new(&config, nicola(), Box::new(NoTrace));
+    // 文字キーを押したまま（確定済み）
+    input(&mut s, "C01", KeyAction::Press, 0);
+    let mut out = Vec::new();
+    s.on_timer(50 * MS, &mut out);
+    assert_eq!(out, [RawStroke::press(key("C01"))]);
+    input(&mut s, "LeftCtrl", KeyAction::Press, 60);
+    input(&mut s, "RightCtrl", KeyAction::Press, 61);
+    let (control, out) = step(&mut s, "Esc", KeyAction::Press, 62);
+    assert_eq!(control, Control::Exit);
+    assert!(!out.contains(&RawStroke::press(key("Esc"))));
+    assert_eq!(
+        sorted(out),
+        sorted(vec![
+            RawStroke::release(key("C01")),
+            RawStroke::release(key("LeftCtrl")),
+            RawStroke::release(key("RightCtrl")),
+        ])
+    );
+}
+
+#[test]
+/// 緊急脱出は素通しの間も使える。
+fn emergency_works_while_bypassed() {
+    let mut s = session();
+    input(&mut s, "LeftCtrl", KeyAction::Press, 0);
+    input(&mut s, "RightCtrl", KeyAction::Press, 1);
+    step(&mut s, "F12", KeyAction::Press, 2);
+    assert_eq!(s.state(), SessionState::Bypassed);
+    input(&mut s, "F12", KeyAction::Release, 3);
+    let (control, out) = step(&mut s, "Esc", KeyAction::Press, 4);
+    assert_eq!(control, Control::Exit);
+    // 素通しで届けた Ctrl の押下も解放する（切替のときに一度解放したが、リピートなどで押下を送っていれば再び解放する）
+    assert!(!out.contains(&RawStroke::press(key("Esc"))));
+}
+
+#[test]
+/// 一括解放: 送ったキーをすべて解放して `Failsafe` になり、以後は素通し。切替では戻らないが、緊急脱出は使える。
+fn release_all_enters_failsafe() {
+    let mut s = session();
+    input(&mut s, "LeftShift", KeyAction::Press, 0);
+    let mut out = Vec::new();
+    s.release_all(&mut out);
+    assert_eq!(out, [RawStroke::release(key("LeftShift"))]);
+    assert_eq!(s.state(), SessionState::Failsafe);
+    assert_eq!(
+        input(&mut s, "C01", KeyAction::Press, 10),
+        [RawStroke::press(key("C01"))]
+    );
+    assert_eq!(s.next_deadline(), None);
+    input(&mut s, "LeftCtrl", KeyAction::Press, 20);
+    input(&mut s, "RightCtrl", KeyAction::Press, 21);
+    let (control, out) = step(&mut s, "F12", KeyAction::Press, 22);
+    assert_eq!(control, Control::Continue);
+    assert_eq!(s.state(), SessionState::Failsafe);
+    assert_eq!(
+        out,
+        [RawStroke::press(key("F12"))],
+        "切替は働かず、F12 も届く"
+    );
+    let (control, _) = step(&mut s, "Esc", KeyAction::Press, 23);
+    assert_eq!(control, Control::Exit);
 }

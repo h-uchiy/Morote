@@ -167,6 +167,13 @@ impl Judge {
         self.decide_pending(Rule::Forced, out);
     }
 
+    /// 判定待ちと押下中のキーの状態をすべて捨てる。`flush` と、送ったキーの一括解放の後に呼ぶ
+    /// （素通しに移るとき。素通しの間のキーイベントは判定を通らないので、古い状態を残さない）。
+    pub fn reset(&mut self) {
+        self.pending = Pending::Idle;
+        self.held.clear();
+    }
+
     fn on_press(&mut self, event: KeyEvent, out: &mut Vec<Output>) {
         let key = event.key;
         let kind = self.kind(key);
@@ -667,5 +674,10 @@ impl Judge {
 
     fn record(&mut self, event: TraceEvent) {
         self.trace.record(&event);
+    }
+
+    /// 判定の外で作った記録（`Session` の `Injected` など）を、判定と同じ記録先に渡す。
+    pub fn trace(&mut self, event: TraceEvent) {
+        self.record(event);
     }
 }

@@ -93,11 +93,17 @@ pub fn run(config_path: Option<PathBuf>) -> ExitCode {
     let mut session = Session::new(&config, nicola(), Box::new(NoTrace));
     // 設定の切替（tasks.md T057）ができるまでは、送り手のないチャネルを渡す
     let (_config_sender, configs) = std::sync::mpsc::channel::<Config>();
-    tracing::info!(
-        backend = backend.name(),
-        "変換を始めます。終了するには、このコンソールで Ctrl+C を押してください"
-    );
-    eprintln!("kasane: 変換を始めました。終了するには、このコンソールで Ctrl+C を押してください");
+    let toggle = config
+        .toggle
+        .keys
+        .iter()
+        .map(|k| k.name().unwrap_or("?"))
+        .collect::<Vec<_>>()
+        .join(" + ");
+    tracing::info!(backend = backend.name(), "変換を始めます");
+    eprintln!("kasane: 変換を始めました。");
+    eprintln!("  切替（素通しと変換）: {toggle}");
+    eprintln!("  緊急脱出: LeftCtrl + RightCtrl + Esc（このコンソールで Ctrl+C でも終了します）");
     let reason = backend.run(
         &mut session,
         RunContext {
@@ -107,7 +113,11 @@ pub fn run(config_path: Option<PathBuf>) -> ExitCode {
     );
     FINISHED.store(true, Ordering::SeqCst);
     match reason {
-        ExitReason::Stopped | ExitReason::EmergencyExit => {
+        ExitReason::EmergencyExit => {
+            eprintln!("kasane: 緊急脱出のキー操作で終了しました");
+            ExitCode::from(exit::OK)
+        }
+        ExitReason::Stopped => {
             eprintln!("kasane: 終了しました");
             ExitCode::from(exit::OK)
         }

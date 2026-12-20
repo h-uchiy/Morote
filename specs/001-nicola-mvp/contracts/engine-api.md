@@ -86,10 +86,17 @@ impl Session {
 
     /// 送ったまま解放していないキーの解放をすべて出力し、`Failsafe` に移る（回復不能なエラー、Ctrl+C、終了の前）。
     pub fn release_all(&mut self, out: &mut Vec<RawStroke>);
+
+    /// 今の状態（入出力の方式がログに出すため）。
+    pub fn state(&self) -> SessionState;
 }
 
 pub enum Control { Continue, Exit }
+pub enum SessionState { Active, Bypassed, Failsafe }
 ```
+
+- 緊急脱出では、判定待ちのキーは確定しない（余分な文字を出さない）。切替で素通しに移るときは、判定待ちのキーを確定してから解放する。
+- `Failsafe` でも緊急脱出は働く。切替は働かず、切替のキーもそのまま届ける。
 
 - 入出力の方式は `Session` の中身（判定、キー操作、状態）を知らない。方式を足しても `Session` は変えない（開放閉鎖の原則）。
 - どのキーボードから来たか（Interception のデバイス番号など）は `Session` に渡さない。送り先の決め方は方式の側の責務である。

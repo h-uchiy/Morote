@@ -14,7 +14,7 @@ use std::time::Instant;
 
 use kasane_core::encoding::RawStroke;
 use kasane_core::key::{KeyAction, KeyEvent, PhysicalKey, Timestamp};
-use kasane_core::session::{Control, Session};
+use kasane_core::session::{Control, Session, SessionState};
 use windows_sys::Win32::Foundation::{GetLastError, HMODULE};
 use windows_sys::Win32::System::LibraryLoader::{
     GetProcAddress, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
@@ -311,6 +311,42 @@ impl Drop for TimerResolution {
     }
 }
 
+/// セッションの処理を 1 つ行う。状態が変わればログに出す。
+///
+/// エンジンがパニックしたら（回復不能なエラー。FR-025）、途中まで作ったストロークを捨て、
+/// 送ったまま解放していないキーをすべて解放して、以後は素通しにする（`Failsafe`）。
+fn guarded(
+    session: &mut Session,
+    raw: &mut Vec<RawStroke>,
+    work: impl FnOnce(&mut Session, &mut Vec<RawStroke>) -> Control,
+) -> Control {
+    let before = session.state();
+    let start = raw.len();
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(session, raw)));
+    let control = match result {
+        Ok(control) => control,
+        Err(_) => {
+            raw.truncate(start);
+            session.release_all(raw);
+            tracing::error!(
+                "判定エンジンで回復不能なエラーが起きました。押下中のキーを解放し、素通しにしました（再起動してください）"
+            );
+            Control::Continue
+        }
+    };
+    let after = session.state();
+    if after != before {
+        match after {
+            SessionState::Active => tracing::info!("変換を再開しました"),
+            SessionState::Bypassed => {
+                tracing::info!("変換を止めました（素通し）。もう一度切替のキー操作で再開します")
+            }
+            SessionState::Failsafe => {}
+        }
+    }
+    control
+}
+
 /// 期限までの待ち時間（ミリ秒、切り上げ）。期限がなければ無期限。
 fn timeout_ms(deadline: Option<Timestamp>, now: Timestamp) -> u32 {
     match deadline {
@@ -367,11 +403,19 @@ impl InputBackend for InterceptionBackend {
             // 停止の要求は、ストロークを受け取るか期限が来て目を覚ましたときに見る
             // （Ctrl+C のキー自体もここを通るので、キーを離せばすぐに目を覚ます）
             if context.stop.load(Ordering::SeqCst) {
+                // 送ったまま解放していないキーを解放してから終わる（FR-024 と同じ手順）
+                raw.clear();
+                session.release_all(&mut raw);
+                send(last_device, &mut raw, &mut strokes);
                 return ExitReason::Stopped;
             }
             match ctx.wait(timeout_ms(session.next_deadline(), now())) {
                 None => {
-                    session.on_timer(now(), &mut raw);
+                    let time = now();
+                    guarded(session, &mut raw, |s, raw| {
+                        s.on_timer(time, raw);
+                        Control::Continue
+                    });
                     send(last_device, &mut raw, &mut strokes);
                 }
                 Some(device) => {
@@ -382,10 +426,12 @@ impl InputBackend for InterceptionBackend {
                     last_device = Some(device);
                     match to_key(&stroke) {
                         Some((key, action)) => {
+                            let event = KeyEvent { key, action, time };
                             let control =
-                                session.on_input(KeyEvent { key, action, time }, &mut raw);
+                                guarded(session, &mut raw, |s, raw| s.on_input(event, raw));
                             send(last_device, &mut raw, &mut strokes);
                             if control == Control::Exit {
+                                tracing::info!("緊急脱出のキー操作を受けました。終了します");
                                 return ExitReason::EmergencyExit;
                             }
                         }
@@ -404,6 +450,35 @@ impl InputBackend for InterceptionBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kasane_core::config::Config;
+    use kasane_core::layout::nicola;
+    use kasane_core::trace::NoTrace;
+
+    #[test]
+    /// エンジンがパニックしたら、途中のストロークを捨て、送ったキーを解放して素通しにする（FR-025）。
+    fn panic_releases_keys_and_enters_failsafe() {
+        let shift = PhysicalKey::from_name("LeftShift").unwrap();
+        let mut session = Session::new(&Config::default(), nicola(), Box::new(NoTrace));
+        let mut raw = Vec::new();
+        let event = KeyEvent {
+            key: shift,
+            action: KeyAction::Press,
+            time: 0,
+        };
+        guarded(&mut session, &mut raw, |s, raw| s.on_input(event, raw));
+        assert_eq!(raw, [RawStroke::press(shift)]);
+        raw.clear();
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {})); // テストの出力にパニックの表示を出さない
+        let control = guarded(&mut session, &mut raw, |_, raw| {
+            raw.push(RawStroke::press(PhysicalKey::from_name("C01").unwrap()));
+            panic!("テスト用");
+        });
+        std::panic::set_hook(previous);
+        assert_eq!(control, Control::Continue);
+        assert_eq!(raw, [RawStroke::release(shift)], "途中のストロークは捨てる");
+        assert_eq!(session.state(), SessionState::Failsafe);
+    }
 
     fn stroke(code: u16, state: u16) -> KeyStroke {
         KeyStroke {
