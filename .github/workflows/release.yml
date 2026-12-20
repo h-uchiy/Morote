@@ -1,0 +1,100 @@
+# リリース: タグ v* を push すると、ビルド・テストして、下書きのリリースに zip を置く（docs/versioning.md）
+# 手動で実行したとき（workflow_dispatch）は試し運転: リリースは作らず、zip をワークフローの成果物として置く
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 前のタグとの差分を見るため
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: タグと Cargo.toml の版が一致するか確かめる
+        id: version
+        run: |
+          $meta = cargo metadata --format-version 1 --no-deps | ConvertFrom-Json
+          $version = ($meta.packages | Where-Object name -eq 'kasane').version
+          if ("${{ github.event_name }}" -eq "push" -and "${{ github.ref_name }}" -ne "v$version") {
+            throw "タグ ${{ github.ref_name }} と Cargo.toml の版 $version が一致しません"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "prerelease=$($version.Contains('-'))".ToLower() >> $env:GITHUB_OUTPUT
+
+      - run: cargo xtask check-docs
+      - run: cargo xtask build-kbd
+      - run: cargo test --workspace
+      - run: cargo build --release -p kasane
+
+      - name: zip にまとめる
+        id: package
+        run: |
+          $name = "kasane-${{ steps.version.outputs.version }}-windows-x64"
+          $dir = "dist/$name"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item target/release/kasane.exe, target/kbd/kbdkasane.dll, README.md, LICENSE $dir
+          Copy-Item docs/install.md "$dir/導入手順.md"
+          Compress-Archive -Path "$dir/*" -DestinationPath "dist/$name.zip"
+          $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Out-File -Encoding ascii "dist/$name.zip.sha256"
+          "name=$name" >> $env:GITHUB_OUTPUT
+
+      - name: リリースノートを作る
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "push") { "${{ github.ref_name }}" } else { "HEAD" }
+          $previous = git describe --tags --abbrev=0 "$tag^" 2>$null
+          $notes = @("## Kasane $tag", "")
+          if ($previous) {
+            $paths = 'layouts', 'kbd', 'xtask/src', 'crates/kasane-core/src/encoding.rs', 'crates/kasane-core/src/jis.rs', 'crates/kasane-core/src/layout.rs'
+            $changed = git diff --name-only $previous $tag -- @paths
+            if ($changed) {
+              $notes += "**レイアウト DLL の変更あり**: 更新したら、管理者の PowerShell で ``kasane.exe layout install`` を実行し、Windows を再起動してください。"
+            } else {
+              $notes += "レイアウト DLL の変更はありません（$previous から）。``kasane.exe`` を置き換えるだけで更新できます。"
+            }
+            $notes += "", "### 変更", ""
+            $notes += git log --format='- %s' "$previous..$tag"
+          } else {
+            $notes += "最初のリリースです。導入の手順は zip の中の ``導入手順.md`` を見てください。"
+          }
+          $notes += "", "Interception は同梱していません。https://github.com/oblitum/Interception/releases から入手してください。"
+          $notes | Out-File -Encoding utf8 dist/notes.md
+          Get-Content dist/notes.md
+          exit 0 # 前のタグがないときの git describe の終了コードを残さない
+
+      - name: 試し運転の成果物を置く
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: |
+            dist/*.zip
+            dist/*.sha256
+            dist/notes.md
+
+      - name: 下書きのリリースを作る
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $name = "${{ steps.package.outputs.name }}"
+          $options = @("${{ github.ref_name }}", "dist/$name.zip", "dist/$name.zip.sha256",
+                       "--draft", "--title", "Kasane ${{ github.ref_name }}", "--notes-file", "dist/notes.md")
+          if ("${{ steps.version.outputs.prerelease }}" -eq "true") { $options += "--prerelease" }
+          gh release create @options
