@@ -53,13 +53,13 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 - [x] T007 S1: spikes/kbd-min/ に最小の検証用レイアウト DLL（C、`kbd.h`。独自の修飾ビット 1 つと、かなの列だけを持つ）と、`LayerDriver JPN` を書き換えて元に戻す spikes/kbd-min/install.ps1 を作る。Windows 11 で読み込まれるか（メモリ整合性（HVCI）が有効な場合を含む）、`OverrideKeyboard*` の変更が要るか、かなロックが Microsoft IME のかな入力モードに連動するかを確かめる。Mk-2 のソースは流用しない
 - [x] T008 S2・S4: spikes/inject/（Rust、`interception.dll` を実行時に読み込む）で「仮想修飾キー押下 → 文字キー押下 → 仮想修飾キー解放」を送り、3 面とも意図した文字になるかを、メモ帳・Edge・Word・Windows Terminal・エクスプローラーで確かめる。キーボードを 2 台つなぎ、押したキーボードと別のキーボードに送っても文字と押下・解放の対応が正しいかも確かめる（research.md R-06）。Teams は開発機に入っていないので、MVP の完成後に Teams のある PC で T052 と一緒に確かめる（2026-12-20 に決定）（T007 に依存）
 - [ ] T009 S3: spikes/inject/ を使い、キー操作・言語バーのクリック・ウィンドウ切替で入力モードを変えた直後の打鍵が入力モードどおりになるかを、各操作 20 回程度で確かめる（T008 に依存）
-- [ ] T010 S5: Mk-2 で濁音の入力時に未確定文字列が確定することを再現し、research.md R-03 の候補 1〜3 を spikes/kbd-min/ で試して、確定が起きない方式を選ぶ。あわせて、PowerShell の英数入力で打鍵のたびに余分な文字（暫定の VK `0x98` などでは「@」）が入らない仮想修飾キーの VK を選ぶ（research.md の S2・S4 の結果）（T008 に依存）。VK の選択は 2026-12-20 に済んだ（`0xC1`・`0xC2`。research.md R-02）。残りは濁音の確定の再現と R-03 の方式の選択
+- [x] T010 S5: Mk-2 で濁音の入力時に未確定文字列が確定することを再現し、research.md R-03 の候補 1〜3 を spikes/kbd-min/ で試して、確定が起きない方式を選ぶ。あわせて、PowerShell の英数入力で打鍵のたびに余分な文字（暫定の VK `0x98` などでは「@」）が入らない仮想修飾キーの VK を選ぶ（research.md の S2・S4 の結果）（T008 に依存）。VK の選択は 2026-12-20 に済んだ（`0xC1`・`0xC2`。research.md R-02）。濁音の確定の再現は、起きるアプリが開発機にないので MVP の完成後に T053 で行い、それまでは R-03 の候補 1 を暫定とする
 - [ ] T011 [P] S6: 32 ビットのアプリで、spikes/kbd-min/ の DLL による入力が 64 ビットのアプリと同じになるかを確かめ、WOW64 用の DLL が要るかを決める（T007 に依存）
 - [ ] T012 [P] S7: spikes/inject/ に計測を加え、`timeBeginPeriod(1)` のもとで `interception_wait_with_timeout` の期限の遅れを 1,000 回以上測り、99 パーセンタイルが 5 ms 以内かを確かめる（Interception だけに依存）
 - [x] T013 [P] S8: クロス署名のドライバを信頼しない新しい方針のもとで Interception が読み込まれるかを確かめる: `Microsoft-Windows-CodeIntegrity/Operational` のイベントログ、評価の期間か強制か、許可リストに入っているか。可能なら、新しく入れた Windows 11 でも導入を試す（research.md R-06）
 - [x] T014 [P] S9: spikes/sendinput/ で、`SendInput` のスキャンコード指定（`KEYEVENTF_SCANCODE`）で送った「仮想修飾キー + 文字キー」が、spikes/kbd-min/ の DLL を通って意図した面の文字になるかを確かめる（将来のキーフック型の前提。MVP の合否には関わらない。research.md R-15）（T007 に依存）
 - [ ] T015 S1〜S9 の結果を specs/001-nicola-mvp/research.md の R-12 に追記し、R-02・R-03・R-04・R-05・R-06・R-07 の「暫定」とリスクを確定する
-- [ ] T016 specs/001-nicola-mvp/contracts/kbd-encoding.md の仮想修飾キーのスキャンコード・修飾ビットと、濁点・半濁点キーの方式を確定値に改める。VK は `0xC1`・`0xC2` に決めた（2026-12-20）。スキャンコードは、Windows が USB キーボード（HID）の入力をスキャンコードに変える表で、どのキーにも使われていないものから選ぶ（今の `0x6B`・`0x6C` は F20・F21 のキーが送る値なので使わない）（T015 に依存）
+- [ ] T016 specs/001-nicola-mvp/contracts/kbd-encoding.md の仮想修飾キーのスキャンコード・修飾ビットと、濁点・半濁点キーの方式を確定値に改める。VK は `0xC1`・`0xC2` に決めた（2026-12-20）。スキャンコードは、Windows が USB キーボード（HID）の入力をスキャンコードに変える表で、どのキーにも使われていないものから選ぶ（今の `0x6B`・`0x6C` は F20・F21 のキーが送る値なので使わない）。濁点用の仮想修飾キー M と濁点・半濁点キーのスキャンコード、M の VK（暫定 `0xDF`）も確定する。値は crates/kasane-core/src/encoding.rs の定数を改める（T015 に依存）
 
 ### エンジンの基本の型
 
@@ -85,8 +85,8 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 
 - [x] T022 [P] [US1] crates/kasane-core/tests/judge_table.rs に判定の表形式テストを書く: data-model.md §5 の遷移表の各行に少なくとも 1 件、US1 の受け入れシナリオ 1〜9、FR-001〜FR-010（判定時間ちょうどの境界、t1 = t2 × n の境界、FR-004 で差が等しい場合、連続シフトをしない FR-007、判定待ちのキーのリピートを無視する、同時打鍵の親指キーを離した後のリピートを止める、`consumed` の親指キーの解放を出さない、確定前に来た解放の順序、修飾キー・変換対象外のキーでの確定、押下を受け取っていないキーの解放をそのまま出す（data-model.md §5））。`next_deadline` の値も確かめる
 - [x] T023 [P] [US1] crates/kasane-core/tests/layout.rs に配列表のテストを書く（SC-001）: NICOLA 規格書と 2018.11 の訂正から書き起こした期待値の表で、全文字キー × 3 面のかな入力の出力を `char_of` で照合する。英数入力では面によらず JIS の英字になること、代替文字が `substitutes` どおりであることも確かめる
-- [ ] T024 [P] [US1] crates/kasane-core/tests/encoding.rs に符号化のテストを書く: contracts/kbd-encoding.md の「文字キー 1 打鍵のストローク列」（3 面、濁音・半濁音の後に濁点・半濁点キーを送る、解放は文字キーだけ、リピートの繰り返し、`Pass` はそのまま）を、全文字キー × 全面で確かめる
-- [ ] T025 [P] [US1] crates/kasane-core/tests/session.rs にセッションのテストを書く: `Active` の状態で、`on_input`・`on_timer` が判定と符号化を通した `RawStroke` を返すこと、`next_deadline` が判定の期限と一致すること（contracts/engine-api.md の「セッション」）
+- [x] T024 [P] [US1] crates/kasane-core/tests/encoding.rs に符号化のテストを書く: contracts/kbd-encoding.md の「文字キー 1 打鍵のストローク列」（3 面、濁音・半濁音の後に濁点・半濁点キーを送る、解放は文字キーだけ、リピートの繰り返し、`Pass` はそのまま）を、全文字キー × 全面で確かめる
+- [x] T025 [P] [US1] crates/kasane-core/tests/session.rs にセッションのテストを書く: `Active` の状態で、`on_input`・`on_timer` が判定と符号化を通した `RawStroke` を返すこと、`next_deadline` が判定の期限と一致すること（contracts/engine-api.md の「セッション」）
 - [ ] T026 [P] [US1] crates/kasane/tests/kbd_dll.rs にレイアウト DLL の結合テストを書く（`#[cfg(windows)]`）: ビルドした DLL を `LoadLibraryW` で読み込み、`KbdLayerDescriptor` の表をたどって、かなロックあり × 修飾ビットなし・Shift・L・R の文字が `char_of` の通常面・通常面・左・右と一致すること（FR-013、FR-008）、文字キー以外のキーの VK が `kbd106.dll` と同じこと（SC-009）を全キーで確かめる
 
 ### Implementation for User Story 1
@@ -94,11 +94,11 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 - [x] T027 [P] [US1] layouts/nicola.toml に NICOLA 配列表を書く: contracts/layout-definition.md の形式で、全文字キー × 3 面、2018.11 の訂正（B01 単独 =「．」、B10 単独 =「・」、D12 単独 =「゛」・シフト =「゜」）を反映し、OS のレイアウトで出せない記号の代替を `substitutes` に書く（FR-015）。規格書は http://nicola.sunicom.co.jp/spec/kikaku.htm（HTTPS は証明書エラーになる）
 - [x] T028 [US1] crates/kasane-core/src/layout.rs に配列表の読み込みを作る: `include_str!` で layouts/nicola.toml を読み、data-model.md §6 `Layout.name`、`Layout.version`、`Layout.faces`、`Layout.entries`、`Layout.substitutes` の規則（contracts/layout-definition.md の「規則」）を検証する。`nicola()`、`char_of()`、全角ひらがな → 半角カタカナと濁音・半濁音の分解を作り、T023 を通す（T017、T018、T027 に依存）
 - [x] T029 [US1] crates/kasane-core/src/judge.rs に判定の状態機械を作る: data-model.md §4 `Output`、§5 `Judge.pending`（最大 2 キー）、`Judge.held`、`Judge.modifiers` と遷移表のとおりに `new`・`on_event`・`on_timer`・`next_deadline`・`flush` を実装し（contracts/engine-api.md）、T022 を通す。出力バッファは呼び出し側のものを使い、キー処理の経路でメモリ確保を繰り返さない（T017、T019、T020、T021 に依存）
-- [ ] T030 [US1] crates/kasane-core/src/encoding.rs に符号化を作る: T016 で確定した仮想修飾キー・濁点キーの値（この 1 か所にだけ定義する）、`RawStroke`、`Encoder::encode` を実装し、T024 を通す（T016、T028 に依存）
+- [x] T030 [US1] crates/kasane-core/src/encoding.rs に符号化を作る: T016 で確定した仮想修飾キー・濁点キーの値（この 1 か所にだけ定義する）、`RawStroke`、`Encoder::encode` を実装し、T024 を通す（T016、T028 に依存）。2026-12-20 に暫定の値で作った。T016 で値が決まったら、encoding.rs の定数だけを改める
 - [ ] T031 [US1] xtask/src/gen_kbd.rs に `cargo xtask gen-kbd` を作る: `layout`・`jis`・`encoding` から、レイアウト DLL のデータ表（kbd/generated/kbd_tables.h。contracts/kbd-encoding.md の「レイアウト DLL の列」のとおり）と docs/substitutes.md（代替文字の一覧）を生成する（T028、T030 に依存）
 - [ ] T032 [P] [US1] kbd/kbdkasane.c・kbd/kbdkasane.def・kbd/kbdkasane.rc にレイアウト DLL の骨格を手で書く: `KbdLayerDescriptor`、`aVkToBits`（独自の修飾ビット）、`CharModifiers`・`aModification`（英数では L / R を英数の列に割り当てる。かなでは修飾なしと Shift を NICOLA の通常面の列に割り当てる）、文字キー以外の VK は `kbd106.dll` と同じにする。`kbd.h` と Microsoft の keyboard layout samples を参考にし、Mk-2 のソースは流用しない（T016 に依存）
 - [ ] T033 [US1] xtask/src/build_kbd.rs に `cargo xtask build-kbd` を作る: `cc` クレートで MSVC を見つけ、x64 の kbdkasane.dll を target/kbd/ にビルドする（T011 で WOW64 用が要ると決まった場合は x86 版も）。T026 を通す（T031、T032 に依存）
-- [ ] T034 [US1] crates/kasane-core/src/session.rs に `Session` を作る: `Judge` と `Encoder` をまとめ、`new`・`on_input`・`on_timer`・`next_deadline` を実装する（この段階では状態は `Active` だけ）。T025 を通す（research.md R-14、data-model.md §8）（T029、T030 に依存）
+- [x] T034 [US1] crates/kasane-core/src/session.rs に `Session` を作る: `Judge` と `Encoder` をまとめ、`new`・`on_input`・`on_timer`・`next_deadline` を実装する（この段階では状態は `Active` だけ）。T025 を通す（research.md R-14、data-model.md §8）（T029、T030 に依存）
 - [ ] T035 [P] [US1] crates/kasane/src/backend.rs に入出力の方式のトレイト `InputBackend` を作る: 方式を開く（失敗の理由を「DLL がない」「ドライバがない」などで返す）、ループ全体を動かす `run`（`Session` と設定のチャネルを受け取り、終了の理由を返す）。Interception の型を出さない（research.md R-14）
 - [ ] T036 [P] [US1] crates/kasane/src/interception.rs に Interception の連携を作る: `LoadLibraryW` / `GetProcAddress` で research.md R-06 の 7 関数を読み込み、コンテキストを `Drop` で破棄する安全な包み、`RawStroke` と Interception のストロークの相互変換を作る。`unsafe` には SAFETY のコメントを付ける
 - [ ] T037 [P] [US1] crates/kasane/src/layout_install.rs にレイアウトの導入・削除・検出を作る: research.md R-05 のとおり（DLL を System32 に置く、元の `LayerDriver JPN` を `HKLM\SOFTWARE\Kasane` の `OriginalLayerDriver` に保存（導入済みなら上書きしない）、削除時に戻して DLL を `MOVEFILE_DELAY_UNTIL_REBOOT` で消す、`MapVirtualKeyExW` で有効かを検出する）。T015 で `OverrideKeyboard*` の変更が要ると決まった場合はそれも行う。管理者権限がなければ終了コード 5
@@ -150,7 +150,7 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 - [ ] T051 [US3] T049 が失敗した場合に kbd/kbdkasane.c の `aModification` か xtask/src/gen_kbd.rs を直して T049 を通す。通っていれば、確認したことを specs/001-nicola-mvp/checklists/manual-results.md に記録する
 
 - [ ] T052 [US3] SC-008 の手動検証: メモ帳・Edge・Word・Teams・Windows Terminal・エクスプローラーで、入力モードの切替（キー操作、マウス操作）とウィンドウ切替を各 100 回行い、直後の打鍵のモードずれが 0 件であることを確かめて specs/001-nicola-mvp/checklists/manual-results.md に記録する Teams は開発機に入っていないので、MVP の完成後に Teams のある PC で確かめる。T008 で後に回した S4 の Teams の分（Mk-2 で起きた「不審な挙動」が起きないか）も、ここで確かめる
-- [ ] T053 [US3] SC-010 の手動検証: 同じ 6 アプリで、NICOLA 配列表の全濁音・半濁音を含む文を入力し、未確定文字列の途中の確定と意図しない文字が 0 件であることを確かめて specs/001-nicola-mvp/checklists/manual-results.md に記録する
+- [ ] T053 [US3] SC-010 の手動検証: 同じ 6 アプリで、NICOLA 配列表の全濁音・半濁音を含む文を入力し、未確定文字列の途中の確定と意図しない文字が 0 件であることを確かめて specs/001-nicola-mvp/checklists/manual-results.md に記録する。濁音で未確定文字列が確定する現象が起きるアプリ（開発機にはない）のある PC で行い、暫定の R-03 の候補 1 で確定が起きたら、候補 2・3 を試して方式を見直す（T010 から移した。2026-12-20）
 
 **Checkpoint**: P1 のストーリーがすべてそろった（MVP の中核）
 
