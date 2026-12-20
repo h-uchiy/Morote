@@ -11,7 +11,7 @@
 - Spec Kit の進捗: constitution → specify → clarify → plan → tasks まで完了。
   plan の成果物は `specs/001-nicola-mvp/` の plan.md・research.md・data-model.md・contracts/・quickstart.md。
   plan で見つかった仕様の修正（SC-002、Shift、詳細ログ）は 2026-12-19 に spec に反映済み。
-  tasks.md（T001〜T070）を 2026-12-20 に作成。**次は `/speckit-analyze`、その後 T001（開発環境）と spike（T007〜T014）から実装を始める**。
+  tasks.md（T001〜T071）を 2026-12-20 に作成し、`/speckit-analyze` の指摘（YAGNI と拡張点の判断、切替と緊急脱出の重なり、操作に使ったキーの扱いなど）を反映した。**次は T001（開発環境）と spike（T007〜T016）から実装を始める**。
 - Spec Kit のスクリプトは Python 版（`.specify/scripts/python/`）。Windows では `python` で実行できる。
 
 ## 確定した主な決定事項

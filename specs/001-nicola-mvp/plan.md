@@ -54,7 +54,7 @@ Interception 連携とアプリでの入力は [quickstart.md](./quickstart.md) 
 | IV. 設定ファイルが唯一の真実 | 利用者が変えられる振る舞いは `config.toml` だけで決まる（contracts/config-file.md）。常駐部は GUI なしで完結する | 適合 |
 | V. 低遅延・軽量 | 期限までだけ待ち、期限がなければ無限に待つ（R-07）。出力バッファを再利用する。ログは別スレッドで書く（R-10） | 適合（S7 で遅延を実測する） |
 | VI. 小さく始める | 配列表の形式は面の数・親指キーの数を固定しない（contracts/layout-definition.md）。MVP に要らない機能（連続シフト、零遅延、配列の編集）は作らない | 適合 |
-| VII. SOLID・DRY・YAGNI | 依存の向きは `kasane` → `kasane-core` の一方向。入出力の方式は `InputBackend` の実装として足せる（開放閉鎖の原則。R-14）。MVP で作るのは Interception 版だけで、方式を選ぶ設定は置かない（YAGNI）。配列表・JIS 配列表・符号化の値・既定の設定は 1 か所にだけ定義し、DLL・テスト・文書はそこから作る。Interception のバインディングは必要な 7 関数だけを手で書く | 適合 |
+| VII. SOLID・DRY・YAGNI | 依存の向きは `kasane` → `kasane-core` の一方向。入出力の方式は `InputBackend` の実装として足せる（開放閉鎖の原則。R-14。仕様が予定する拡張であり、YAGNI との衝突の判断は「Structure Decision」の前に記す）。MVP で作るのは Interception 版だけで、方式を選ぶ設定は置かない（YAGNI）。配列表・JIS 配列表・符号化の値・既定の設定は 1 か所にだけ定義し、DLL・テスト・文書はそこから作る。Interception のバインディングは必要な 7 関数だけを手で書く | 適合 |
 | VIII. 日本語 | ドキュメント・コメントは日本語、識別子は英語 | 適合 |
 | 技術的制約: ライセンス | `interception.dll` は実行時に読み込む動的リンクで、同梱時に LGPL-3.0 の本文とソースの入手先を添える。Mk-2 のソースは流用しない（レイアウト DLL は `kbd.h` と Microsoft のサンプルを参考に自前で書く） | 適合 |
 | 技術的制約: 常駐部は Rust | 常駐部とエンジンは Rust。レイアウト DLL は常駐部ではなく、OS が読み込むデータの DLL なので C で書く（R-04） | 適合 |
@@ -142,6 +142,12 @@ docs/
 └── substitutes.md            # 代替文字の一覧（gen-kbd が生成し、CI で一致を確かめる）
 .github/workflows/ci.yml      # Linux: core のテスト・fmt・clippy／Windows: 全体のビルド・clippy
 ```
+
+**原則の衝突の判断（憲章 原則 VII）**: `InputBackend` トレイトは MVP では実装が 1 つ（Interception 版）しかなく、
+YAGNI の観点では拡張点を先に作っていることになる。しかし、仕様（spec.md の Assumptions、Clarifications Session 2026-12-20）は
+Interception を使わない入出力の方式を将来のフィーチャーとして予定しており、原則 VI の「仕様で予定が明記された将来の拡張」に当たる。
+トレイトは「ループ全体を動かす」1 つの操作だけに絞り、方式を選ぶ設定は置かない（未使用のコードを先回りして書かない）。
+`Session` をエンジンに置くことは、この拡張とは別に、原則 II・III（切替・緊急脱出・一括解放を Linux でテストする）だけで正当化できる。
 
 **Structure Decision**: Rust のワークスペースに 2 つのクレートを置く。
 `kasane-core` が純粋なエンジン、`kasane` が Windows 専用の常駐部で、依存は常駐部 → エンジンの一方向である（原則 II、VII）。
