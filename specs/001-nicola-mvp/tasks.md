@@ -142,12 +142,12 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T049 [US3] crates/kasane/tests/kbd_dll.rs に英数入力のテストを加える: かなロックなしでは修飾ビット L / R の有無によらず `jis` の英字・記号になること、Shift ありでは Shift 側になること、濁点・半濁点キーが英数で何も出さないこと（FR-012、FR-008）（T033 に依存）
-- [ ] T050 [P] [US3] crates/kasane-core/tests/judge_table.rs に、判定が入力モードに依存しないことを示すテストを加える: 同じ入力列を何度流しても常に同じ出力になること（FR-011。`Judge` が入力モードを受け取らないことは API の形で保証する）
+- [x] T049 [US3] crates/kasane/tests/kbd_dll.rs に英数入力のテストを加える: かなロックなしでは修飾ビット L / R の有無によらず `jis` の英字・記号になること、Shift ありでは Shift 側になること、濁点・半濁点キーが英数で何も出さないこと（FR-012、FR-008）（T033 に依存）
+- [x] T050 [P] [US3] crates/kasane-core/tests/judge_table.rs に、判定が入力モードに依存しないことを示すテストを加える: 同じ入力列を何度流しても常に同じ出力になること（FR-011。`Judge` が入力モードを受け取らないことは API の形で保証する）
 
 ### Implementation for User Story 3
 
-- [ ] T051 [US3] T049 が失敗した場合に kbd/kbdkasane.c の `aModification` か xtask/src/gen_kbd.rs を直して T049 を通す。通っていれば、確認したことを specs/001-nicola-mvp/checklists/manual-results.md に記録する
+- [x] T051 [US3] T049 が失敗した場合に kbd/kbdkasane.c の `aModification` か xtask/src/gen_kbd.rs を直して T049 を通す。通っていれば、確認したことを specs/001-nicola-mvp/checklists/manual-results.md に記録する
 
 - [ ] T052 [US3] SC-008 の手動検証: メモ帳・Edge・Word・Teams・Windows Terminal・エクスプローラーで、入力モードの切替（キー操作、マウス操作）とウィンドウ切替を各 100 回行い、直後の打鍵のモードずれが 0 件であることを確かめて specs/001-nicola-mvp/checklists/manual-results.md に記録する Teams は開発機に入っていないので、MVP の完成後に Teams のある PC で確かめる。T008 で後に回した S4 の Teams の分（Mk-2 で起きた「不審な挙動」が起きないか）も、ここで確かめる
 - [ ] T053 [US3] SC-010 の手動検証: 同じ 6 アプリで、NICOLA 配列表の全濁音・半濁音を含む文を入力し、未確定文字列の途中の確定と意図しない文字が 0 件であることを確かめて specs/001-nicola-mvp/checklists/manual-results.md に記録する。濁音で未確定文字列が確定する現象が起きるアプリ（開発機にはない）のある PC で行い、暫定の R-03 の候補 1 で確定が起きたら、候補 2・3 を試して方式を見直す（T010 から移した。2026-12-20）

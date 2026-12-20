@@ -426,6 +426,19 @@ fn char_keys_follow_layout() {
         assert_eq!(t.char(vk, LEFT_FACE_BIT), alnum, "{position} L");
         assert_eq!(t.char(vk, RIGHT_FACE_BIT), alnum, "{position} R");
         assert_eq!(t.char(vk, MARK_BIT), None, "{position} M");
+        // 英数で Shift があれば、L・R によらず Shift 側（FR-008、FR-012。T049）
+        assert_eq!(
+            t.char(vk, SHIFT | LEFT_FACE_BIT),
+            alnum_shift,
+            "{position} Shift L"
+        );
+        assert_eq!(
+            t.char(vk, SHIFT | RIGHT_FACE_BIT),
+            alnum_shift,
+            "{position} Shift R"
+        );
+        // 英数で L・R・M を重ねても文字にならない、または英字のまま（余分な文字を出さない）
+        assert_eq!(t.char(vk, MARK_BIT | LEFT_FACE_BIT), None, "{position} M L");
         // かな: 修飾なしと Shift は通常面（配列表にない位置と、通常面が JIS と同じ位置の Shift は JIS の Shift 側）、
         // L・R はシフト面
         let normal = kana(*key, layout.normal_face());

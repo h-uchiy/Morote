@@ -696,3 +696,72 @@ fn every_output_press_is_released() {
         );
     }
 }
+
+// ---- 入力モードによらない判定（FR-011。T050）-------------------------------------------------
+
+#[test]
+/// 判定は入力モードを知らない（`Judge` の API は入力モードを受け取らない）。
+/// 同じ入力列は、新しい判定器でも、続けて流した判定器でも、常に同じ出力になる。
+fn same_input_always_gives_same_output() {
+    let names = ["C01", "C06", "D02", "Muhenkan", "Henkan", "LeftShift"];
+    let keys: Vec<PhysicalKey> = names
+        .iter()
+        .map(|n| PhysicalKey::from_name(n).unwrap())
+        .collect();
+    // 再現できる擬似乱数（線形合同法）で入力列を作る。最後にすべてのキーを離す
+    let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+    let mut next = move |n: u64| {
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (seed >> 33) % n
+    };
+    let mut events = Vec::new();
+    let mut time = 0;
+    let mut down: Vec<PhysicalKey> = Vec::new();
+    for _ in 0..400 {
+        time += next(60_000);
+        let key = keys[next(keys.len() as u64) as usize];
+        let action = if down.contains(&key) {
+            down.retain(|k| *k != key);
+            KeyAction::Release
+        } else {
+            down.push(key);
+            KeyAction::Press
+        };
+        events.push(KeyEvent { key, action, time });
+    }
+    for key in down {
+        time += 100_000;
+        events.push(KeyEvent {
+            key,
+            action: KeyAction::Release,
+            time,
+        });
+    }
+    let run = |judge: &mut Judge, offset: u64| {
+        let mut out = Vec::new();
+        for event in &events {
+            let event = KeyEvent {
+                time: event.time + offset,
+                ..*event
+            };
+            judge.on_event(event, &mut out);
+        }
+        judge.on_timer(u64::MAX, &mut out);
+        // 素通しの出力が持つ時刻は入力の時刻なので、比べるときは除く
+        out.iter().map(to_expected).collect::<Vec<_>>()
+    };
+    let fresh = || Judge::new(&JudgeConfig::default(), nicola(), Box::new(NoTrace));
+    let first = run(&mut fresh(), 0);
+    assert!(!first.is_empty());
+    assert_eq!(run(&mut fresh(), 0), first, "新しい判定器");
+    // 続けて流す（すべて離した後なので、前の入力の影響は残らない）
+    let mut judge = fresh();
+    run(&mut judge, 0);
+    assert_eq!(
+        run(&mut judge, time + 1_000_000),
+        first,
+        "続けて流した判定器"
+    );
+}
