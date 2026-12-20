@@ -4,6 +4,8 @@
 mod backend;
 #[cfg(windows)]
 mod interception;
+#[cfg(windows)]
+mod layout_install;
 
 #[cfg(windows)]
 fn main() {

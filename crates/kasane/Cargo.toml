@@ -20,7 +20,16 @@ tracing-subscriber = "0.3.24"
 workspace = true
 
 [target."cfg(windows)".dependencies]
-windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_LibraryLoader"] }
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+] }
 
 [target."cfg(windows)".dev-dependencies]
 # レイアウト DLL の結合テスト（tests/kbd_dll.rs）で DLL を読み込む

@@ -119,8 +119,13 @@ Windows 実機でしか確かめられない項目は「暫定」とし、検証
   2 の検出方法なら、レイアウトが実際に有効かを直接確かめられる。
 - **検討した代替案**: `Keyboard Layouts` に新しい KLID を登録する方式。
   TSF の Microsoft IME と独自レイアウトを組み合わせる方法として確立していない。
-- **暫定事項**: Windows 11 で `LayerDriver JPN` の書き換えが今も有効か。
-  `OverrideKeyboardIdentifier` / `OverrideKeyboardType` / `OverrideKeyboardSubtype` の変更が要るか（Mk-2 は subtype を `0x52` にする）。
+- **`OverrideKeyboard*` の扱い（2026-12-20 に決定）**: 導入のときに、S1 で動いた値（`OverrideKeyboardIdentifier = PCAT_106KEY`、
+  `OverrideKeyboardType = 7`、`OverrideKeyboardSubtype = 2`）を設定し、元の値は `LayerDriver JPN` と同じく `HKLM\SOFTWARE\Kasane` に保存して、
+  削除のときに戻す（保存先の名前は `OriginalOverrideKeyboardIdentifier` など。元の値がなかったものは、削除のときに値を消す）。
+  `LayerDriver JPN` だけの変更で足りるかは確かめていないが、Mk-2 などが別の値（subtype `0x52` など）を残している PC でも、日本語 106/109 キーボードとして扱われるようにするため。
+  元の値を保存したことは `OriginalsSaved`（DWORD 1）で表し、2 回目の導入では上書きしない。
+  `LayerDriver JPN` に本ソフトの DLL が手で設定されていたときは、元の値を `kbd106.dll` として保存する。
+- **暫定事項**: Windows 11 で `LayerDriver JPN` の書き換えが今も有効か（S1 で検証用レイアウトについては確かめた）。
   メモリ整合性（HVCI）が有効な環境で、署名のないレイアウト DLL が読み込まれるか。いずれも R-12 の S1 で確かめる。
 
 ## R-06 Interception との連携
