@@ -64,7 +64,7 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 ### エンジンの基本の型
 
 - [x] T017 [P] crates/kasane-core/src/key.rs に物理キーとキーイベントの型を作る: `PhysicalKey`（data-model.md §1 `PhysicalKey.code`、`PhysicalKey.extended`）、名前とスキャンコードの対応表（位置コード `E01`〜`B11` と `Muhenkan`・`Henkan`・`LeftCtrl`・`RightCtrl`・`Esc`・`F1`〜`F12` など。この 1 か所にだけ定義する）、文字キーか・修飾キー（Shift・Ctrl・Alt・Windows）かの判定、`KeyEvent`（data-model.md §2 `KeyEvent.key`、`KeyEvent.action`、`KeyEvent.time`）。名前とスキャンコードの往復の単体テストを先に書く
-- [x] T018 [P] crates/kasane-core/src/jis.rs に JIS 配列（OADG 109A）の表を作る: 文字キーごとの英数（Shift なし・あり）とかな（Shift なし・あり）。レイアウト DLL の英数の列と修飾なしの列の唯一の定義になる（FR-012、FR-013、SC-009）
+- [x] T018 [P] crates/kasane-core/src/jis.rs に JIS 配列（OADG 109A）の表を作る: 文字キーごとの英数（Shift なし・あり）。レイアウト DLL の英数の列の唯一の定義になる（FR-012、SC-009）。2026-12-20 に FR-013 を緩めたので、JIS かなの列は外した
 - [x] T019 [P] crates/kasane-core/src/trace.rs に記録の型を作る: `KeyKind`（data-model.md §10 キーの種類）、`PendingState`、`TraceEvent`（data-model.md §10 `TraceEvent.Input`、`Transition`、`Decision`、`Emit`、`RepeatStopped`、`Injected`、`Timing`。`PhysicalKey` と文字を持つフィールドを置かない）、`TraceSink` トレイト、`NoTrace`（contracts/engine-api.md）
 - [x] T020 [P] crates/kasane-core/src/config.rs に設定の型と既定値を作る: `Config` と `JudgeConfig`（data-model.md §7 `Config.version`、`Config.judge.time_ms`、`Config.judge.sequential_factor`、`Config.thumb.left`、`Config.thumb.right`、`Config.toggle.keys`、`Config.log.debug`）、`Default` の実装、`DEFAULT_CONFIG_TOML`（contracts/config-file.md の既定の内容）。解析は US4 で作る
 - [x] T021 crates/kasane-core/tests/common/mod.rs に判定テストの補助関数を作る: contracts/engine-api.md の「テストの形式」の表（時刻・入力・期待する出力）を読み、`Judge` に流して出力を比べる（T017 に依存）
@@ -87,7 +87,7 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 - [x] T023 [P] [US1] crates/kasane-core/tests/layout.rs に配列表のテストを書く（SC-001）: NICOLA 規格書と 2018.11 の訂正から書き起こした期待値の表で、全文字キー × 3 面のかな入力の出力を `char_of` で照合する。英数入力では面によらず JIS の英字になること、代替文字が `substitutes` どおりであることも確かめる
 - [ ] T024 [P] [US1] crates/kasane-core/tests/encoding.rs に符号化のテストを書く: contracts/kbd-encoding.md の「文字キー 1 打鍵のストローク列」（3 面、濁音・半濁音の後に濁点・半濁点キーを送る、解放は文字キーだけ、リピートの繰り返し、`Pass` はそのまま）を、全文字キー × 全面で確かめる
 - [ ] T025 [P] [US1] crates/kasane-core/tests/session.rs にセッションのテストを書く: `Active` の状態で、`on_input`・`on_timer` が判定と符号化を通した `RawStroke` を返すこと、`next_deadline` が判定の期限と一致すること（contracts/engine-api.md の「セッション」）
-- [ ] T026 [P] [US1] crates/kasane/tests/kbd_dll.rs にレイアウト DLL の結合テストを書く（`#[cfg(windows)]`）: ビルドした DLL を `LoadLibraryW` で読み込み、`KbdLayerDescriptor` の表をたどって、かなロックあり × 修飾ビット N / L / R の文字が `char_of` と一致すること、修飾ビットなしの列が `jis` の表と一致すること（SC-009）を全文字キーで確かめる
+- [ ] T026 [P] [US1] crates/kasane/tests/kbd_dll.rs にレイアウト DLL の結合テストを書く（`#[cfg(windows)]`）: ビルドした DLL を `LoadLibraryW` で読み込み、`KbdLayerDescriptor` の表をたどって、かなロックあり × 修飾ビットなし・Shift・L・R の文字が `char_of` の通常面・通常面・左・右と一致すること（FR-013、FR-008）、文字キー以外のキーの VK が `kbd106.dll` と同じこと（SC-009）を全キーで確かめる
 
 ### Implementation for User Story 1
 
@@ -96,7 +96,7 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 - [x] T029 [US1] crates/kasane-core/src/judge.rs に判定の状態機械を作る: data-model.md §4 `Output`、§5 `Judge.pending`（最大 2 キー）、`Judge.held`、`Judge.modifiers` と遷移表のとおりに `new`・`on_event`・`on_timer`・`next_deadline`・`flush` を実装し（contracts/engine-api.md）、T022 を通す。出力バッファは呼び出し側のものを使い、キー処理の経路でメモリ確保を繰り返さない（T017、T019、T020、T021 に依存）
 - [ ] T030 [US1] crates/kasane-core/src/encoding.rs に符号化を作る: T016 で確定した仮想修飾キー・濁点キーの値（この 1 か所にだけ定義する）、`RawStroke`、`Encoder::encode` を実装し、T024 を通す（T016、T028 に依存）
 - [ ] T031 [US1] xtask/src/gen_kbd.rs に `cargo xtask gen-kbd` を作る: `layout`・`jis`・`encoding` から、レイアウト DLL のデータ表（kbd/generated/kbd_tables.h。contracts/kbd-encoding.md の「レイアウト DLL の列」のとおり）と docs/substitutes.md（代替文字の一覧）を生成する（T028、T030 に依存）
-- [ ] T032 [P] [US1] kbd/kbdkasane.c・kbd/kbdkasane.def・kbd/kbdkasane.rc にレイアウト DLL の骨格を手で書く: `KbdLayerDescriptor`、`aVkToBits`（独自の修飾ビット）、`CharModifiers`・`aModification`（英数では N / L / R を英数の列に割り当てる）、文字キー以外の VK は `kbd106.dll` と同じにする。`kbd.h` と Microsoft の keyboard layout samples を参考にし、Mk-2 のソースは流用しない（T016 に依存）
+- [ ] T032 [P] [US1] kbd/kbdkasane.c・kbd/kbdkasane.def・kbd/kbdkasane.rc にレイアウト DLL の骨格を手で書く: `KbdLayerDescriptor`、`aVkToBits`（独自の修飾ビット）、`CharModifiers`・`aModification`（英数では L / R を英数の列に割り当てる。かなでは修飾なしと Shift を NICOLA の通常面の列に割り当てる）、文字キー以外の VK は `kbd106.dll` と同じにする。`kbd.h` と Microsoft の keyboard layout samples を参考にし、Mk-2 のソースは流用しない（T016 に依存）
 - [ ] T033 [US1] xtask/src/build_kbd.rs に `cargo xtask build-kbd` を作る: `cc` クレートで MSVC を見つけ、x64 の kbdkasane.dll を target/kbd/ にビルドする（T011 で WOW64 用が要ると決まった場合は x86 版も）。T026 を通す（T031、T032 に依存）
 - [ ] T034 [US1] crates/kasane-core/src/session.rs に `Session` を作る: `Judge` と `Encoder` をまとめ、`new`・`on_input`・`on_timer`・`next_deadline` を実装する（この段階では状態は `Active` だけ）。T025 を通す（research.md R-14、data-model.md §8）（T029、T030 に依存）
 - [ ] T035 [P] [US1] crates/kasane/src/backend.rs に入出力の方式のトレイト `InputBackend` を作る: 方式を開く（失敗の理由を「DLL がない」「ドライバがない」などで返す）、ループ全体を動かす `run`（`Session` と設定のチャネルを受け取り、終了の理由を返す）。Interception の型を出さない（research.md R-14）
@@ -142,7 +142,7 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T049 [US3] crates/kasane/tests/kbd_dll.rs に英数入力のテストを加える: かなロックなしでは修飾ビット N / L / R の有無によらず `jis` の英字・記号になること、Shift ありでは Shift 側になること、濁点・半濁点キーが英数で何も出さないこと（FR-012、FR-008）（T033 に依存）
+- [ ] T049 [US3] crates/kasane/tests/kbd_dll.rs に英数入力のテストを加える: かなロックなしでは修飾ビット L / R の有無によらず `jis` の英字・記号になること、Shift ありでは Shift 側になること、濁点・半濁点キーが英数で何も出さないこと（FR-012、FR-008）（T033 に依存）
 - [ ] T050 [P] [US3] crates/kasane-core/tests/judge_table.rs に、判定が入力モードに依存しないことを示すテストを加える: 同じ入力列を何度流しても常に同じ出力になること（FR-011。`Judge` が入力モードを受け取らないことは API の形で保証する）
 
 ### Implementation for User Story 3

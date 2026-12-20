@@ -117,6 +117,10 @@ pub enum LayoutError {
         "位置 {position} の「{text}」は、OS のレイアウトで出せる文字に変換できず、代替もありません"
     )]
     Unrepresentable { position: String, text: String },
+    #[error(
+        "位置 {position} の通常面の「{text}」は濁音・半濁音です（通常面の文字は 1 打鍵で出せる文字でなければなりません）"
+    )]
+    VoicedOnNormalFace { position: String, text: String },
     #[error("代替「{from}」→「{to}」の右側は、OS のレイアウトで出せる 1 文字でなければなりません")]
     BadSubstitute { from: String, to: String },
 }
@@ -246,6 +250,19 @@ pub fn parse_layout(text: &str) -> Result<Layout, LayoutError> {
                 }))
             })
             .collect::<Result<Vec<_>, _>>()?;
+        // 通常面の文字はレイアウト DLL の修飾なしの列に置き、常駐部が止まっているときにも 1 打鍵で出す（FR-013、R-02）。
+        let normal = faces
+            .iter()
+            .position(|f| f.with.is_empty())
+            .expect("検証済み");
+        if let Some(output) = &outputs[normal]
+            && output.mark.is_some()
+        {
+            return Err(LayoutError::VoicedOnNormalFace {
+                position: position.clone(),
+                text: output.text.clone(),
+            });
+        }
         entries[index] = Some(Entry { outputs });
     }
 
@@ -454,7 +471,15 @@ C01 = ["う", "を"]
     #[test]
     /// 規則に反する配列表は、理由の分かる誤りになる。
     fn rejects_invalid_layouts() {
-        let cases: [(&str, &str, LayoutError); 5] = [
+        let cases: [(&str, &str, LayoutError); 6] = [
+            (
+                r#"C01 = ["う", "を"]"#,
+                r#"C01 = ["が", "を"]"#,
+                LayoutError::VoicedOnNormalFace {
+                    position: "C01".into(),
+                    text: "が".into(),
+                },
+            ),
             ("format = 1", "format = 2", LayoutError::Format(2)),
             (
                 r#"C01 = ["う", "を"]"#,
