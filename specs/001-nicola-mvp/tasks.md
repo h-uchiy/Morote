@@ -51,9 +51,9 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 ### 実機検証（spike、research.md R-12）
 
 - [x] T007 S1: spikes/kbd-min/ に最小の検証用レイアウト DLL（C、`kbd.h`。独自の修飾ビット 1 つと、かなの列だけを持つ）と、`LayerDriver JPN` を書き換えて元に戻す spikes/kbd-min/install.ps1 を作る。Windows 11 で読み込まれるか（メモリ整合性（HVCI）が有効な場合を含む）、`OverrideKeyboard*` の変更が要るか、かなロックが Microsoft IME のかな入力モードに連動するかを確かめる。Mk-2 のソースは流用しない
-- [ ] T008 S2・S4: spikes/inject/（Rust、`interception.dll` を実行時に読み込む）で「仮想修飾キー押下 → 文字キー押下 → 仮想修飾キー解放」を送り、3 面とも意図した文字になるかを、メモ帳・Edge・Word・Teams・Windows Terminal・エクスプローラーで確かめる。キーボードを 2 台つなぎ、押したキーボードと別のキーボードに送っても文字と押下・解放の対応が正しいかも確かめる（research.md R-06）。Teams で Mk-2 に起きる「不審な挙動」の内容も調べる（T007 に依存）
+- [x] T008 S2・S4: spikes/inject/（Rust、`interception.dll` を実行時に読み込む）で「仮想修飾キー押下 → 文字キー押下 → 仮想修飾キー解放」を送り、3 面とも意図した文字になるかを、メモ帳・Edge・Word・Windows Terminal・エクスプローラーで確かめる。キーボードを 2 台つなぎ、押したキーボードと別のキーボードに送っても文字と押下・解放の対応が正しいかも確かめる（research.md R-06）。Teams は開発機に入っていないので、MVP の完成後に Teams のある PC で T052 と一緒に確かめる（2026-12-20 に決定）（T007 に依存）
 - [ ] T009 S3: spikes/inject/ を使い、キー操作・言語バーのクリック・ウィンドウ切替で入力モードを変えた直後の打鍵が入力モードどおりになるかを、各操作 20 回程度で確かめる（T008 に依存）
-- [ ] T010 S5: Mk-2 で濁音の入力時に未確定文字列が確定することを再現し、research.md R-03 の候補 1〜3 を spikes/kbd-min/ で試して、確定が起きない方式を選ぶ（T008 に依存）
+- [ ] T010 S5: Mk-2 で濁音の入力時に未確定文字列が確定することを再現し、research.md R-03 の候補 1〜3 を spikes/kbd-min/ で試して、確定が起きない方式を選ぶ。あわせて、PowerShell の英数入力で打鍵のたびに余分な文字（暫定の VK `0x98` などでは「@」）が入らない仮想修飾キーの VK を選ぶ（research.md の S2・S4 の結果）（T008 に依存）
 - [ ] T011 [P] S6: 32 ビットのアプリで、spikes/kbd-min/ の DLL による入力が 64 ビットのアプリと同じになるかを確かめ、WOW64 用の DLL が要るかを決める（T007 に依存）
 - [ ] T012 [P] S7: spikes/inject/ に計測を加え、`timeBeginPeriod(1)` のもとで `interception_wait_with_timeout` の期限の遅れを 1,000 回以上測り、99 パーセンタイルが 5 ms 以内かを確かめる（Interception だけに依存）
 - [x] T013 [P] S8: クロス署名のドライバを信頼しない新しい方針のもとで Interception が読み込まれるかを確かめる: `Microsoft-Windows-CodeIntegrity/Operational` のイベントログ、評価の期間か強制か、許可リストに入っているか。可能なら、新しく入れた Windows 11 でも導入を試す（research.md R-06）
@@ -149,7 +149,7 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 
 - [ ] T051 [US3] T049 が失敗した場合に kbd/kbdkasane.c の `aModification` か xtask/src/gen_kbd.rs を直して T049 を通す。通っていれば、確認したことを specs/001-nicola-mvp/checklists/manual-results.md に記録する
 
-- [ ] T052 [US3] SC-008 の手動検証: メモ帳・Edge・Word・Teams・Windows Terminal・エクスプローラーで、入力モードの切替（キー操作、マウス操作）とウィンドウ切替を各 100 回行い、直後の打鍵のモードずれが 0 件であることを確かめて specs/001-nicola-mvp/checklists/manual-results.md に記録する
+- [ ] T052 [US3] SC-008 の手動検証: メモ帳・Edge・Word・Teams・Windows Terminal・エクスプローラーで、入力モードの切替（キー操作、マウス操作）とウィンドウ切替を各 100 回行い、直後の打鍵のモードずれが 0 件であることを確かめて specs/001-nicola-mvp/checklists/manual-results.md に記録する Teams は開発機に入っていないので、MVP の完成後に Teams のある PC で確かめる。T008 で後に回した S4 の Teams の分（Mk-2 で起きた「不審な挙動」が起きないか）も、ここで確かめる
 - [ ] T053 [US3] SC-010 の手動検証: 同じ 6 アプリで、NICOLA 配列表の全濁音・半濁音を含む文を入力し、未確定文字列の途中の確定と意図しない文字が 0 件であることを確かめて specs/001-nicola-mvp/checklists/manual-results.md に記録する
 
 **Checkpoint**: P1 のストーリーがすべてそろった（MVP の中核）
