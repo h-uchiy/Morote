@@ -83,17 +83,17 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 
 > 実装より前に書き、失敗することを確かめる
 
-- [ ] T022 [P] [US1] crates/kasane-core/tests/judge_table.rs に判定の表形式テストを書く: data-model.md §5 の遷移表の各行に少なくとも 1 件、US1 の受け入れシナリオ 1〜9、FR-001〜FR-010（判定時間ちょうどの境界、t1 = t2 × n の境界、FR-004 で差が等しい場合、連続シフトをしない FR-007、判定待ちのキーのリピートを無視する、同時打鍵の親指キーを離した後のリピートを止める、`consumed` の親指キーの解放を出さない、確定前に来た解放の順序、修飾キー・変換対象外のキーでの確定、押下を受け取っていないキーの解放をそのまま出す（data-model.md §5））。`next_deadline` の値も確かめる
-- [ ] T023 [P] [US1] crates/kasane-core/tests/layout.rs に配列表のテストを書く（SC-001）: NICOLA 規格書と 2018.11 の訂正から書き起こした期待値の表で、全文字キー × 3 面のかな入力の出力を `char_of` で照合する。英数入力では面によらず JIS の英字になること、代替文字が `substitutes` どおりであることも確かめる
+- [x] T022 [P] [US1] crates/kasane-core/tests/judge_table.rs に判定の表形式テストを書く: data-model.md §5 の遷移表の各行に少なくとも 1 件、US1 の受け入れシナリオ 1〜9、FR-001〜FR-010（判定時間ちょうどの境界、t1 = t2 × n の境界、FR-004 で差が等しい場合、連続シフトをしない FR-007、判定待ちのキーのリピートを無視する、同時打鍵の親指キーを離した後のリピートを止める、`consumed` の親指キーの解放を出さない、確定前に来た解放の順序、修飾キー・変換対象外のキーでの確定、押下を受け取っていないキーの解放をそのまま出す（data-model.md §5））。`next_deadline` の値も確かめる
+- [x] T023 [P] [US1] crates/kasane-core/tests/layout.rs に配列表のテストを書く（SC-001）: NICOLA 規格書と 2018.11 の訂正から書き起こした期待値の表で、全文字キー × 3 面のかな入力の出力を `char_of` で照合する。英数入力では面によらず JIS の英字になること、代替文字が `substitutes` どおりであることも確かめる
 - [ ] T024 [P] [US1] crates/kasane-core/tests/encoding.rs に符号化のテストを書く: contracts/kbd-encoding.md の「文字キー 1 打鍵のストローク列」（3 面、濁音・半濁音の後に濁点・半濁点キーを送る、解放は文字キーだけ、リピートの繰り返し、`Pass` はそのまま）を、全文字キー × 全面で確かめる
 - [ ] T025 [P] [US1] crates/kasane-core/tests/session.rs にセッションのテストを書く: `Active` の状態で、`on_input`・`on_timer` が判定と符号化を通した `RawStroke` を返すこと、`next_deadline` が判定の期限と一致すること（contracts/engine-api.md の「セッション」）
 - [ ] T026 [P] [US1] crates/kasane/tests/kbd_dll.rs にレイアウト DLL の結合テストを書く（`#[cfg(windows)]`）: ビルドした DLL を `LoadLibraryW` で読み込み、`KbdLayerDescriptor` の表をたどって、かなロックあり × 修飾ビット N / L / R の文字が `char_of` と一致すること、修飾ビットなしの列が `jis` の表と一致すること（SC-009）を全文字キーで確かめる
 
 ### Implementation for User Story 1
 
-- [ ] T027 [P] [US1] layouts/nicola.toml に NICOLA 配列表を書く: contracts/layout-definition.md の形式で、全文字キー × 3 面、2018.11 の訂正（B01 単独 =「．」、B10 単独 =「・」、D12 単独 =「゛」・シフト =「゜」）を反映し、OS のレイアウトで出せない記号の代替を `substitutes` に書く（FR-015）。規格書は http://nicola.sunicom.co.jp/spec/kikaku.htm（HTTPS は証明書エラーになる）
-- [ ] T028 [US1] crates/kasane-core/src/layout.rs に配列表の読み込みを作る: `include_str!` で layouts/nicola.toml を読み、data-model.md §6 `Layout.name`、`Layout.version`、`Layout.faces`、`Layout.entries`、`Layout.substitutes` の規則（contracts/layout-definition.md の「規則」）を検証する。`nicola()`、`char_of()`、全角ひらがな → 半角カタカナと濁音・半濁音の分解を作り、T023 を通す（T017、T018、T027 に依存）
-- [ ] T029 [US1] crates/kasane-core/src/judge.rs に判定の状態機械を作る: data-model.md §4 `Output`、§5 `Judge.pending`（最大 2 キー）、`Judge.held`、`Judge.modifiers` と遷移表のとおりに `new`・`on_event`・`on_timer`・`next_deadline`・`flush` を実装し（contracts/engine-api.md）、T022 を通す。出力バッファは呼び出し側のものを使い、キー処理の経路でメモリ確保を繰り返さない（T017、T019、T020、T021 に依存）
+- [x] T027 [P] [US1] layouts/nicola.toml に NICOLA 配列表を書く: contracts/layout-definition.md の形式で、全文字キー × 3 面、2018.11 の訂正（B01 単独 =「．」、B10 単独 =「・」、D12 単独 =「゛」・シフト =「゜」）を反映し、OS のレイアウトで出せない記号の代替を `substitutes` に書く（FR-015）。規格書は http://nicola.sunicom.co.jp/spec/kikaku.htm（HTTPS は証明書エラーになる）
+- [x] T028 [US1] crates/kasane-core/src/layout.rs に配列表の読み込みを作る: `include_str!` で layouts/nicola.toml を読み、data-model.md §6 `Layout.name`、`Layout.version`、`Layout.faces`、`Layout.entries`、`Layout.substitutes` の規則（contracts/layout-definition.md の「規則」）を検証する。`nicola()`、`char_of()`、全角ひらがな → 半角カタカナと濁音・半濁音の分解を作り、T023 を通す（T017、T018、T027 に依存）
+- [x] T029 [US1] crates/kasane-core/src/judge.rs に判定の状態機械を作る: data-model.md §4 `Output`、§5 `Judge.pending`（最大 2 キー）、`Judge.held`、`Judge.modifiers` と遷移表のとおりに `new`・`on_event`・`on_timer`・`next_deadline`・`flush` を実装し（contracts/engine-api.md）、T022 を通す。出力バッファは呼び出し側のものを使い、キー処理の経路でメモリ確保を繰り返さない（T017、T019、T020、T021 に依存）
 - [ ] T030 [US1] crates/kasane-core/src/encoding.rs に符号化を作る: T016 で確定した仮想修飾キー・濁点キーの値（この 1 か所にだけ定義する）、`RawStroke`、`Encoder::encode` を実装し、T024 を通す（T016、T028 に依存）
 - [ ] T031 [US1] xtask/src/gen_kbd.rs に `cargo xtask gen-kbd` を作る: `layout`・`jis`・`encoding` から、レイアウト DLL のデータ表（kbd/generated/kbd_tables.h。contracts/kbd-encoding.md の「レイアウト DLL の列」のとおり）と docs/substitutes.md（代替文字の一覧）を生成する（T028、T030 に依存）
 - [ ] T032 [P] [US1] kbd/kbdkasane.c・kbd/kbdkasane.def・kbd/kbdkasane.rc にレイアウト DLL の骨格を手で書く: `KbdLayerDescriptor`、`aVkToBits`（独自の修飾ビット）、`CharModifiers`・`aModification`（英数では N / L / R を英数の列に割り当てる）、文字キー以外の VK は `kbd106.dll` と同じにする。`kbd.h` と Microsoft の keyboard layout samples を参考にし、Mk-2 のソースは流用しない（T016 に依存）

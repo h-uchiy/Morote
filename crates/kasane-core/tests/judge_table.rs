@@ -1,0 +1,698 @@
+//! 判定の表形式テスト（tasks.md T022、憲章 原則 III）。
+//!
+//! data-model.md §5 の遷移表の各行、US1 の受け入れシナリオ 1〜9、FR-001〜FR-010 を、
+//! 「時刻・入力 → 期待する出力」の表で確かめる。`(期限)` の行では、その時刻が `next_deadline` と一致することも確かめる。
+//! 既定の設定: 判定時間 T = 50ms、n = 1.86、左親指 = Muhenkan、右親指 = Henkan。
+//! 位置と文字の例: C01 =「う / を / （なし）」、C06 =「は / ば / み」、D02 =「か / え / が」。
+
+mod common;
+
+use common::{Expected, Input, parse_script};
+use kasane_core::config::JudgeConfig;
+use kasane_core::judge::{Judge, Output};
+use kasane_core::key::{KeyAction, KeyEvent, PhysicalKey};
+use kasane_core::layout::nicola;
+use kasane_core::trace::NoTrace;
+
+/// 既定の設定で表を実行する。
+fn check(script: &str) {
+    check_with(JudgeConfig::default(), script);
+}
+
+/// 設定を指定して表を実行する。
+fn check_with(config: JudgeConfig, script: &str) {
+    let layout = nicola();
+    let mut judge = Judge::new(&config, layout, Box::new(NoTrace));
+    let mut out = Vec::new();
+    for step in parse_script(script) {
+        out.clear();
+        match step.input {
+            Input::Key(event) => judge.on_event(event, &mut out),
+            Input::Timer => {
+                assert_eq!(
+                    judge.next_deadline(),
+                    Some(step.time),
+                    "{} 行目: 期限の時刻",
+                    step.line
+                );
+                judge.on_timer(step.time, &mut out);
+            }
+        }
+        let actual: Vec<Expected> = out.iter().map(to_expected).collect();
+        assert_eq!(actual, step.expected, "{} 行目", step.line);
+    }
+}
+
+fn to_expected(output: &Output) -> Expected {
+    match *output {
+        Output::Stroke { key, face, action } => Expected::Stroke {
+            key,
+            face: nicola().face_name(face).to_string(),
+            action,
+        },
+        Output::Pass(event) => Expected::Pass {
+            key: event.key,
+            action: event.action,
+        },
+    }
+}
+
+// ---- 単独打鍵（FR-002、本文 5.3）------------------------------------------------------------
+
+#[test]
+/// US1-1: 文字キーの単独打鍵は、期限で通常面に確定する（C 待ち → 期限）。
+fn char_alone_confirms_at_deadline() {
+    check(
+        "
+        0    Press C01
+        50   (期限)          → Stroke(C01, normal, Press)
+        80   Release C01     → Stroke(C01, normal, Release)
+        ",
+    );
+}
+
+#[test]
+/// 文字キーを期限より前に離すと、その時点で通常面に確定する（C 待ち → C を離す。本文 5.3 図 2）。
+fn char_released_before_deadline_confirms_immediately() {
+    check(
+        "
+        0    Press C01
+        30   Release C01     → Stroke(C01, normal, Press) Stroke(C01, normal, Release)
+        ",
+    );
+}
+
+#[test]
+/// US1-7: 別の文字キーを押すと、判定時間を待たずに先の文字キーが通常面に確定する（C 待ち → C2。本文 5.3 図 3）。
+fn next_char_confirms_previous_char() {
+    check(
+        "
+        0    Press C01
+        20   Press C02       → Stroke(C01, normal, Press)
+        30   Release C01     → Stroke(C01, normal, Release)
+        70   (期限)          → Stroke(C02, normal, Press)
+        90   Release C02     → Stroke(C02, normal, Release)
+        ",
+    );
+}
+
+// ---- 同時打鍵（FR-001、本文 5.2・5.4.1）-----------------------------------------------------
+
+#[test]
+/// US1-2: 文字キー → 親指キーの順の同時打鍵（C 待ち → C→M 待ち → 期限）。期限は M 押下 + t1。
+fn char_then_thumb_is_simultaneous() {
+    check(
+        "
+        0    Press C01
+        20   Press Muhenkan                      （t1 = 20、期限 = 20 + 20）
+        40   (期限)          → Stroke(C01, left, Press)
+        60   Release C01     → Stroke(C01, left, Release)
+        80   Release Muhenkan                    （同時打鍵に使った親指キーの解放は届けない）
+        ",
+    );
+}
+
+#[test]
+/// US1-3: 親指キー → 文字キーの順でも同じ面になる（M 待ち → M→C 待ち → 期限）。期限は C 押下 + (C − M)。
+fn thumb_then_char_is_simultaneous() {
+    check(
+        "
+        0    Press Muhenkan
+        10   Press C06                           （期限 = 10 + 10）
+        20   (期限)          → Stroke(C06, left, Press)
+        50   Release Muhenkan
+        60   Release C06     → Stroke(C06, left, Release)
+        ",
+    );
+}
+
+#[test]
+/// 右親指キーとの同時打鍵は右シフト面になる。
+fn right_thumb_selects_right_face() {
+    check(
+        "
+        0    Press Henkan
+        5    Press D02
+        10   (期限)          → Stroke(D02, right, Press)
+        30   Release D02     → Stroke(D02, right, Release)
+        40   Release Henkan
+        ",
+    );
+}
+
+#[test]
+/// 判定時間ちょうど（t1 = T）は同時打鍵、それを超えれば単独打鍵（FR-001 の境界）。
+fn judge_time_boundary() {
+    check(
+        "
+        0    Press C01
+        50   Press Muhenkan                      （t1 = 50 = T: 同時打鍵の候補）
+        100  (期限)          → Stroke(C01, left, Press)
+        110  Release C01     → Stroke(C01, left, Release)
+        120  Release Muhenkan
+        ",
+    );
+    check(
+        "
+        0    Press C01
+        50.001 Press Muhenkan → Stroke(C01, normal, Press)   （期限を過ぎてから届いた: 先に C を確定する）
+        60   Release C01     → Stroke(C01, normal, Release)
+        100.001 (期限)       → Pass(Muhenkan, Press)
+        110  Release Muhenkan → Pass(Muhenkan, Release)
+        ",
+    );
+}
+
+#[test]
+/// US1-4: 押下間隔が判定時間を超えれば、それぞれ単独打鍵（文字キーは通常面、親指キーは本来のキー）。
+fn keys_further_apart_than_judge_time_are_single() {
+    check(
+        "
+        0    Press Muhenkan
+        50   (期限)          → Pass(Muhenkan, Press)
+        70   Press C01                           （FR-007: 押し続けている親指キーとは組まない）
+        120  (期限)          → Stroke(C01, normal, Press)
+        130  Release C01     → Stroke(C01, normal, Release)
+        140  Release Muhenkan → Pass(Muhenkan, Release)
+        ",
+    );
+}
+
+// ---- 親指キーの単独打鍵（FR-002、FR-009、本文 5.5）------------------------------------------
+
+#[test]
+/// US1-5: 親指キーの単独打鍵は、本来のキー（無変換）として届く（M 待ち → M を離す）。
+fn thumb_alone_released_passes_through() {
+    check(
+        "
+        0    Press Muhenkan
+        30   Release Muhenkan → Pass(Muhenkan, Press) Pass(Muhenkan, Release)
+        ",
+    );
+}
+
+#[test]
+/// 親指キーの単独打鍵は、期限でも確定する（M 待ち → 期限）。
+fn thumb_alone_confirms_at_deadline() {
+    check(
+        "
+        0    Press Henkan
+        50   (期限)          → Pass(Henkan, Press)
+        90   Release Henkan  → Pass(Henkan, Release)
+        ",
+    );
+}
+
+#[test]
+/// 別の親指キーを押すと、先の親指キーは単独打鍵（M 待ち → M2）。
+fn next_thumb_confirms_previous_thumb() {
+    check(
+        "
+        0    Press Muhenkan
+        10   Press Henkan    → Pass(Muhenkan, Press)
+        20   Release Muhenkan → Pass(Muhenkan, Release)
+        60   (期限)          → Pass(Henkan, Press)
+        70   Release Henkan  → Pass(Henkan, Release)
+        ",
+    );
+}
+
+// ---- 3 打鍵の振り分け（FR-004、本文 5.4.2）-------------------------------------------------
+
+#[test]
+/// US1-6: C → M → C2 で t1 ≦ t3 なら、親指キーは先の文字キーと組み、後の文字キーは C 待ちから始まる。
+fn char_thumb_char_pairs_with_first_when_closer() {
+    check(
+        "
+        0    Press C01
+        10   Press Muhenkan                      （t1 = 10）
+        20   Press C02       → Stroke(C01, left, Press)   （t3 = 10。差が等しいので先の文字キー）
+        30   Release C01     → Stroke(C01, left, Release)
+        70   (期限)          → Stroke(C02, normal, Press)
+        80   Release C02     → Stroke(C02, normal, Release)
+        90   Release Muhenkan
+        ",
+    );
+}
+
+#[test]
+/// C → M → C2 で t1 > t3 なら、先の文字キーは通常面、後の文字キーが親指キーと組む。
+fn char_thumb_char_pairs_with_second_when_closer() {
+    check(
+        "
+        0    Press C01
+        20   Press Muhenkan                      （t1 = 20）
+        25   Press C02       → Stroke(C01, normal, Press) Stroke(C02, left, Press)   （t3 = 5）
+        30   Release C01     → Stroke(C01, normal, Release)
+        40   Release C02     → Stroke(C02, left, Release)
+        50   Release Muhenkan
+        ",
+    );
+}
+
+#[test]
+/// M → C → M2 で C − M ≦ M2 − C なら、文字キーは先の親指キーと組む（FR-004 の後半。差が等しい場合を含む）。
+fn thumb_char_thumb_pairs_with_first_when_closer() {
+    check(
+        "
+        0    Press Muhenkan
+        10   Press C02                           （C − M = 10、期限 = 20）
+        20   Press Henkan    → Stroke(C02, left, Press)   （M2 − C = 10）
+        30   Release C02     → Stroke(C02, left, Release)
+        40   Release Muhenkan
+        70   (期限)          → Pass(Henkan, Press)
+        80   Release Henkan  → Pass(Henkan, Release)
+        ",
+    );
+}
+
+#[test]
+/// M → C → M2 で C − M > M2 − C なら、先の親指キーは単独打鍵、文字キーは後の親指キーと組む。
+fn thumb_char_thumb_pairs_with_second_when_closer() {
+    check(
+        "
+        0    Press Muhenkan
+        30   Press D02                           （C − M = 30、期限 = 60）
+        40   Press Henkan    → Pass(Muhenkan, Press) Stroke(D02, right, Press)   （M2 − C = 10）
+        50   Release Muhenkan → Pass(Muhenkan, Release)
+        60   Release D02     → Stroke(D02, right, Release)
+        70   Release Henkan
+        ",
+    );
+}
+
+#[test]
+/// C→M 待ちで別の親指キーを押すと、文字キーは先の親指キーと組み、新しい親指キーの判定に移る。
+fn char_thumb_then_other_thumb() {
+    check(
+        "
+        0    Press C01
+        10   Press Muhenkan
+        15   Press Henkan    → Stroke(C01, left, Press)
+        20   Release Henkan  → Pass(Henkan, Press) Pass(Henkan, Release)
+        30   Release C01     → Stroke(C01, left, Release)
+        40   Release Muhenkan
+        ",
+    );
+}
+
+#[test]
+/// M→C 待ちで別の文字キーを押すと、先の文字キーは親指キーと組み、後の文字キーは C 待ちから始まる。
+fn thumb_char_then_other_char() {
+    check(
+        "
+        0    Press Muhenkan
+        20   Press C02                           （期限 = 40）
+        30   Press C03       → Stroke(C02, left, Press)
+        35   Release C02     → Stroke(C02, left, Release)
+        80   (期限)          → Stroke(C03, normal, Press)
+        90   Release C03     → Stroke(C03, normal, Release)
+        95   Release Muhenkan
+        ",
+    );
+}
+
+// ---- 逐次打鍵の識別（FR-005、本文 5.5.2）---------------------------------------------------
+
+#[test]
+/// US1-8: C → M → C を離す で t1 > t2 × n なら逐次打鍵。親指キーはその後の判定に回る（期限は M 押下 + T）。
+fn short_overlap_is_sequential() {
+    check(
+        "
+        0    Press C01
+        30   Press Muhenkan                      （t1 = 30）
+        40   Release C01     → Stroke(C01, normal, Press) Stroke(C01, normal, Release)   （t2 = 10、10 × 1.86 = 18.6 < 30）
+        80   (期限)          → Pass(Muhenkan, Press)
+        90   Release Muhenkan → Pass(Muhenkan, Release)
+        ",
+    );
+}
+
+#[test]
+/// 逐次打鍵と判定した後の親指キーは、続く文字キーと同時打鍵になれる。
+fn sequential_thumb_can_pair_with_next_char() {
+    check(
+        "
+        0    Press C01
+        30   Press Muhenkan
+        40   Release C01     → Stroke(C01, normal, Press) Stroke(C01, normal, Release)
+        45   Press C02                           （M → C = 15、期限 = 60）
+        60   (期限)          → Stroke(C02, left, Press)
+        70   Release C02     → Stroke(C02, left, Release)
+        80   Release Muhenkan
+        ",
+    );
+}
+
+#[test]
+/// t1 = t2 × n ちょうどは同時打鍵、それを超えれば逐次打鍵（FR-005 の境界）。
+fn overlap_factor_boundary() {
+    check(
+        "
+        0      Press C01
+        18.6   Press Muhenkan                    （t1 = 18.6）
+        28.6   Release C01   → Stroke(C01, left, Press) Stroke(C01, left, Release)   （t2 = 10: 18.6 = 10 × 1.86）
+        40     Release Muhenkan
+        ",
+    );
+    check(
+        "
+        0      Press C01
+        18.601 Press Muhenkan                    （t1 = 18.601 > 18.6）
+        28.601 Release C01   → Stroke(C01, normal, Press) Stroke(C01, normal, Release)
+        40     Release Muhenkan → Pass(Muhenkan, Press) Pass(Muhenkan, Release)
+        ",
+    );
+}
+
+#[test]
+/// 係数 n は設定で変えられる（n = 1.0 なら t1 > t2 で逐次打鍵）。
+fn overlap_factor_is_configurable() {
+    let config = JudgeConfig {
+        sequential_factor: 1.0,
+        ..JudgeConfig::default()
+    };
+    check_with(
+        config,
+        "
+        0    Press C01
+        15   Press Muhenkan                      （t1 = 15）
+        25   Release C01     → Stroke(C01, normal, Press) Stroke(C01, normal, Release)   （t2 = 10）
+        30   Release Muhenkan → Pass(Muhenkan, Press) Pass(Muhenkan, Release)
+        ",
+    );
+}
+
+#[test]
+/// C→M 待ちで親指キーを先に離すと、同時打鍵として確定する。
+fn thumb_released_first_in_char_thumb_is_simultaneous() {
+    check(
+        "
+        0    Press C01
+        10   Press Muhenkan
+        15   Release Muhenkan → Stroke(C01, left, Press)
+        30   Release C01     → Stroke(C01, left, Release)
+        ",
+    );
+}
+
+#[test]
+/// M→C 待ちで、親指キー・文字キーのどちらを離しても同時打鍵として確定する。
+fn release_in_thumb_char_is_simultaneous() {
+    check(
+        "
+        0    Press Muhenkan
+        30   Press C02
+        35   Release Muhenkan → Stroke(C02, left, Press)
+        40   Release C02     → Stroke(C02, left, Release)
+        ",
+    );
+    check(
+        "
+        0    Press Muhenkan
+        30   Press C02
+        35   Release C02     → Stroke(C02, left, Press) Stroke(C02, left, Release)
+        40   Release Muhenkan
+        ",
+    );
+}
+
+// ---- 連続シフトなし（FR-007）----------------------------------------------------------------
+
+#[test]
+/// 親指キーを押し続けても、同時打鍵の判定を終えた後に押した文字キーは通常面になる。
+fn no_continuous_shift() {
+    check(
+        "
+        0    Press Muhenkan
+        10   Press C01
+        20   (期限)          → Stroke(C01, left, Press)
+        30   Release C01     → Stroke(C01, left, Release)
+        100  Press C02
+        150  (期限)          → Stroke(C02, normal, Press)
+        160  Release C02     → Stroke(C02, normal, Release)
+        170  Release Muhenkan
+        ",
+    );
+}
+
+// ---- 修飾キー・変換対象外のキー（FR-008）---------------------------------------------------
+
+#[test]
+/// US1-9: 修飾キーを押すと判定待ちを確定し、押している間はすべて素通しになる。
+fn modifier_confirms_pending_and_passes_everything() {
+    check(
+        "
+        0    Press C01
+        10   Press LeftCtrl  → Stroke(C01, normal, Press) Pass(LeftCtrl, Press)
+        20   Press C02       → Pass(C02, Press)
+        25   Press Muhenkan  → Pass(Muhenkan, Press)
+        30   Release C02     → Pass(C02, Release)
+        35   Release Muhenkan → Pass(Muhenkan, Release)
+        40   Release C01     → Stroke(C01, normal, Release)
+        50   Release LeftCtrl → Pass(LeftCtrl, Release)
+        60   Press C03
+        110  (期限)          → Stroke(C03, normal, Press)
+        120  Release C03     → Stroke(C03, normal, Release)
+        ",
+    );
+}
+
+#[test]
+/// Shift を押しているときも変換しない（FR-008）。同時打鍵の候補は期限と同じ規則で確定する。
+fn shift_confirms_char_thumb_as_simultaneous() {
+    check(
+        "
+        0    Press C01
+        10   Press Muhenkan
+        15   Press LeftShift → Stroke(C01, left, Press) Pass(LeftShift, Press)
+        20   Press C02       → Pass(C02, Press)
+        25   Release C02     → Pass(C02, Release)
+        30   Release LeftShift → Pass(LeftShift, Release)
+        40   Release C01     → Stroke(C01, left, Release)
+        50   Release Muhenkan
+        ",
+    );
+}
+
+#[test]
+/// 変換対象外のキーは、判定待ちを先に確定してから順序を保って素通しにする。
+fn other_key_confirms_pending_first() {
+    check(
+        "
+        0    Press Muhenkan
+        10   Press Enter     → Pass(Muhenkan, Press) Pass(Enter, Press)
+        20   Release Enter   → Pass(Enter, Release)
+        30   Release Muhenkan → Pass(Muhenkan, Release)
+        ",
+    );
+    check(
+        "
+        0    Press Henkan
+        5    Press C01
+        8    Press Backspace → Stroke(C01, right, Press) Pass(Backspace, Press)
+        ",
+    );
+}
+
+#[test]
+/// 押下を受け取っていないキーの解放は、そのまま出力する（data-model.md §5）。
+fn unseen_release_passes_through() {
+    check(
+        "
+        0    Release C01     → Pass(C01, Release)
+        10   Release Muhenkan → Pass(Muhenkan, Release)
+        ",
+    );
+}
+
+// ---- リピート（FR-010、参考 7）-------------------------------------------------------------
+
+#[test]
+/// 判定待ちのキーのリピートは無視し、確定後のリピートは確定した面で繰り返す。
+fn repeat_is_ignored_while_pending_and_repeats_face_after() {
+    check(
+        "
+        0    Press C01
+        30   Press C01                           （判定待ちのリピートは無視する）
+        50   (期限)          → Stroke(C01, normal, Press)
+        80   Press C01       → Stroke(C01, normal, Press)
+        110  Press C01       → Stroke(C01, normal, Press)
+        120  Release C01     → Stroke(C01, normal, Release)
+        ",
+    );
+}
+
+#[test]
+/// 同時打鍵のリピートは同じ面で繰り返し、親指キーを離した時点で止める。
+fn simultaneous_repeat_stops_when_thumb_released() {
+    check(
+        "
+        0    Press C01
+        10   Press Muhenkan
+        20   (期限)          → Stroke(C01, left, Press)
+        40   Press Muhenkan                      （同時打鍵に使った親指キーのリピートは届けない）
+        50   Press C01       → Stroke(C01, left, Press)
+        60   Release Muhenkan
+        70   Press C01                           （リピートの終了）
+        80   Release C01     → Stroke(C01, left, Release)
+        ",
+    );
+}
+
+#[test]
+/// 単独打鍵の親指キーのリピートは、本来のキーのリピートとして届く。
+fn single_thumb_repeat_passes_through() {
+    check(
+        "
+        0    Press Henkan
+        50   (期限)          → Pass(Henkan, Press)
+        80   Press Henkan    → Pass(Henkan, Press)
+        90   Release Henkan  → Pass(Henkan, Release)
+        ",
+    );
+}
+
+// ---- flush・期限 ---------------------------------------------------------------------------
+
+#[test]
+/// `flush` は判定待ちを期限と同じ規則で確定する。
+fn flush_confirms_pending() {
+    let layout = nicola();
+    let mut judge = Judge::new(&JudgeConfig::default(), layout, Box::new(NoTrace));
+    let mut out = Vec::new();
+    let key = |name| PhysicalKey::from_name(name).unwrap();
+    let press = |name, time| KeyEvent {
+        key: key(name),
+        action: KeyAction::Press,
+        time,
+    };
+    judge.on_event(press("C01", 0), &mut out);
+    judge.on_event(press("Muhenkan", 10_000), &mut out);
+    assert!(out.is_empty());
+    judge.flush(&mut out);
+    assert_eq!(
+        out,
+        vec![Output::Stroke {
+            key: key("C01"),
+            face: layout.face_by_id("left").unwrap(),
+            action: KeyAction::Press
+        }]
+    );
+    assert_eq!(judge.next_deadline(), None);
+}
+
+#[test]
+/// `on_timer` は期限より前なら何もしない。判定待ちがなければ期限はない。
+fn timer_before_deadline_does_nothing() {
+    let mut judge = Judge::new(&JudgeConfig::default(), nicola(), Box::new(NoTrace));
+    let mut out = Vec::new();
+    assert_eq!(judge.next_deadline(), None);
+    let c01 = PhysicalKey::from_name("C01").unwrap();
+    judge.on_event(
+        KeyEvent {
+            key: c01,
+            action: KeyAction::Press,
+            time: 1_000,
+        },
+        &mut out,
+    );
+    assert_eq!(judge.next_deadline(), Some(51_000));
+    judge.on_timer(50_999, &mut out);
+    assert!(out.is_empty());
+    judge.on_timer(51_000, &mut out);
+    assert_eq!(out.len(), 1);
+}
+
+// ---- 押下と解放の対（憲章 原則 I）---------------------------------------------------------
+
+#[test]
+/// どんな打鍵の列でも、出力した押下には必ず解放が続き、押していないキーの解放は届けない。
+fn every_output_press_is_released() {
+    let names = [
+        "C01",
+        "C02",
+        "D02",
+        "Muhenkan",
+        "Henkan",
+        "LeftShift",
+        "Enter",
+    ];
+    let keys: Vec<PhysicalKey> = names
+        .iter()
+        .map(|n| PhysicalKey::from_name(n).unwrap())
+        .collect();
+    // 再現できる擬似乱数（線形合同法）
+    let mut seed: u64 = 0x2545_F491_4F6C_DD1D;
+    let mut next = move |n: u64| {
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (seed >> 33) % n
+    };
+    for _ in 0..500 {
+        let mut judge = Judge::new(&JudgeConfig::default(), nicola(), Box::new(NoTrace));
+        let mut out = Vec::new();
+        let mut time = 0;
+        let mut down: Vec<PhysicalKey> = Vec::new();
+        for _ in 0..30 {
+            time += next(40_000);
+            if let Some(deadline) = judge.next_deadline()
+                && next(2) == 0
+                && deadline <= time
+            {
+                judge.on_timer(deadline, &mut out);
+            }
+            let key = keys[next(keys.len() as u64) as usize];
+            let action = if down.contains(&key) && next(3) != 0 {
+                down.retain(|k| *k != key);
+                KeyAction::Release
+            } else {
+                // 押下中のキーの押下はリピート
+                if !down.contains(&key) {
+                    down.push(key);
+                }
+                KeyAction::Press
+            };
+            judge.on_event(KeyEvent { key, action, time }, &mut out);
+        }
+        for key in down.drain(..) {
+            time += 1;
+            judge.on_event(
+                KeyEvent {
+                    key,
+                    action: KeyAction::Release,
+                    time,
+                },
+                &mut out,
+            );
+        }
+        assert_eq!(judge.next_deadline(), None);
+        // 出力の押下と解放の対を確かめる
+        let mut output_down: Vec<PhysicalKey> = Vec::new();
+        for output in &out {
+            let (key, action) = match *output {
+                Output::Stroke { key, action, .. } => (key, action),
+                Output::Pass(event) => (event.key, event.action),
+            };
+            match action {
+                KeyAction::Press => {
+                    if !output_down.contains(&key) {
+                        output_down.push(key);
+                    }
+                }
+                KeyAction::Release => {
+                    assert!(
+                        output_down.contains(&key),
+                        "押していないキーの解放: {key:?}\n{out:?}"
+                    );
+                    output_down.retain(|k| *k != key);
+                }
+            }
+        }
+        assert!(
+            output_down.is_empty(),
+            "解放されていない: {output_down:?}\n{out:?}"
+        );
+    }
+}

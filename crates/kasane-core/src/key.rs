@@ -52,6 +52,11 @@ impl PhysicalKey {
         CHAR_KEYS.iter().any(|(_, key)| *key == self)
     }
 
+    /// 文字キーの番号（`CHAR_KEYS` の添字）。文字キーでなければ `None`。
+    pub fn char_index(self) -> Option<usize> {
+        CHAR_KEYS.iter().position(|(_, key)| *key == self)
+    }
+
     /// 文字キーの位置コード（`E01` など）。文字キーでなければ `None`。
     pub fn position_code(self) -> Option<&'static str> {
         CHAR_KEYS
