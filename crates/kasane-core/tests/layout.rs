@@ -5,7 +5,7 @@
 
 use kasane_core::jis::JIS_KEYS;
 use kasane_core::key::{CHAR_KEYS, PhysicalKey};
-use kasane_core::layout::{FaceId, InputMode, Mark, Role, char_of, nicola};
+use kasane_core::layout::{FaceId, InputMode, Mark, Role, char_of, kana_shift_is_jis, nicola};
 
 /// 段ごとの期待値。1 文字が 1 つの位置（01 から順）で、`_` は「何も出さない」。
 /// (段, 面, 文字の並び)
@@ -66,23 +66,59 @@ fn kana_output_matches_spec_for_all_positions_and_faces() {
     }
 }
 
+/// 最上段の割り当て（規格書の外。2026-12-20 に利用者が決めた）。[単独, 親指左, 親指右]。空文字列は何も出さない。
+const NUMBER_ROW: [(&str, [&str; 3]); 13] = [
+    ("E01", ["1", "?", "?"]),
+    ("E02", ["2", "/", "/"]),
+    ("E03", ["3", "~", "~"]),
+    ("E04", ["4", "｢", "｢"]),
+    ("E05", ["5", "｣", "｣"]),
+    ("E06", ["6", "[", "["]),
+    ("E07", ["7", "]", "]"]),
+    ("E08", ["8", "(", "("]),
+    ("E09", ["9", ")", ")"]),
+    ("E10", ["0", "{", "{"]),
+    ("E11", ["-", "}", "}"]),
+    ("E12", ["^", "", ""]),
+    ("E13", ["\\", "", ""]),
+];
+
 #[test]
-/// 規格書が定めない位置（E 段、C11、C12、B11）は、かな入力でも面によらず JIS 配列の英字・記号を出す。
+/// 最上段は、決めた割り当てのとおり。かな入力の Shift は JIS 配列の Shift 側（「!」など）になる。
+fn number_row_follows_assignment() {
+    let layout = nicola();
+    for (position, faces) in NUMBER_ROW {
+        let physical = key(position);
+        for (face, expected) in faces.iter().enumerate() {
+            let actual = char_of(layout, physical, FaceId(face as u8), InputMode::Kana);
+            let expected = (!expected.is_empty()).then(|| expected.to_string());
+            assert_eq!(actual.map(|o| o.text), expected, "{position} {face}");
+        }
+        assert!(kana_shift_is_jis(layout, physical), "{position}");
+    }
+    // 規格書が定める位置では、かな入力の Shift は通常面
+    assert!(!kana_shift_is_jis(layout, key("C01")));
+    assert!(!kana_shift_is_jis(layout, key("B01")));
+}
+
+#[test]
+/// 規格書が定めない位置のうち、配列表にない C11、C12、B11 は、かな入力でも面によらず JIS 配列の英字・記号を出す。
 fn undefined_positions_output_jis_alnum_in_kana_mode() {
     let layout = nicola();
     let defined: Vec<String> = expected_entries().into_iter().map(|(p, _, _)| p).collect();
     let mut count = 0;
     for (index, (position, physical)) in CHAR_KEYS.iter().enumerate() {
-        if defined.iter().any(|p| p == position) {
+        if defined.iter().any(|p| p == position) || position.starts_with('E') {
             continue;
         }
+        assert!(kana_shift_is_jis(layout, *physical), "{position}");
         count += 1;
         for face in 0..3 {
             let output = char_of(layout, *physical, FaceId(face), InputMode::Kana).unwrap();
             assert_eq!(output.text, JIS_KEYS[index].alnum, "{position}");
         }
     }
-    assert_eq!(count, 16, "E01〜E13、C11、C12、B11");
+    assert_eq!(count, 3, "C11、C12、B11");
 }
 
 #[test]

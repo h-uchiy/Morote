@@ -159,6 +159,23 @@ pub fn char_of(
     }
 }
 
+/// かな入力で Shift を押したとき、JIS 配列の Shift 側の文字を出す位置か（contracts/kbd-encoding.md の「レイアウト DLL の列」）。
+///
+/// かな入力の Shift は NICOLA の通常面にする（FR-008、FR-013）。ただし、配列表にない位置と、
+/// 通常面の文字が JIS 配列の英字・記号と同じ位置（最上段の数字など）は、Shift で JIS 配列の記号（「!」など）を出す。
+pub fn kana_shift_is_jis(layout: &Layout, key: PhysicalKey) -> bool {
+    let Some(index) = key.char_index() else {
+        return false;
+    };
+    match &layout.entries[index] {
+        None => true,
+        Some(entry) => {
+            let normal = entry.outputs[usize::from(layout.normal_face().0)].as_ref();
+            normal.is_some_and(|o| o.mark.is_none() && o.text == alnum_output(index).text)
+        }
+    }
+}
+
 impl Layout {
     /// 通常面（`with` を持たない面）。検証で、ちょうど 1 つあることを確かめている。
     pub fn normal_face(&self) -> FaceId {

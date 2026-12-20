@@ -51,6 +51,7 @@ Copy-Item .\target\kbd\kbdkasane.dll .\target\release\
 - 終了するには、`kasane run` を起動したコンソールで Ctrl+C を押す。
 
 事前に、Windows の設定で Microsoft IME を「かな入力」にしておく。
+かなではなく英字が出るアプリがあれば、そのアプリで IME の入力方式がローマ字入力になっていないか確かめる（T040 の Windows Terminal で起きた）。
 
 ## 4. 手動検証のシナリオ
 

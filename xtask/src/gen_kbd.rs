@@ -15,7 +15,7 @@ use kasane_core::encoding::{
 };
 use kasane_core::jis::JIS_KEYS;
 use kasane_core::key::CHAR_KEYS;
-use kasane_core::layout::{InputMode, Layout, Role, char_of};
+use kasane_core::layout::{InputMode, Layout, Role, char_of, kana_shift_is_jis};
 
 use crate::jis106::{
     CHAR_KEY_CTRL, CONTROL_ROWS, E0_SCAN_TO_VK, E1_SCAN_TO_VK, KBDALT, KBDCTRL, KBDKANA, KBDSHIFT,
@@ -143,11 +143,11 @@ pub fn char_key_row(layout: &Layout, index: usize, vk: u8) -> Result<[u16; colum
     let kana = |face| char_of(layout, key, face, InputMode::Kana).map_or(NONE, |o| o.base as u16);
     let normal = kana(layout.normal_face());
     row[usize::from(KANA)] = normal;
-    // 配列表にない位置（E01 など）は、かな入力でも JIS 配列の英字・記号なので、Shift も JIS の Shift 側にする
-    row[usize::from(KANA_SHIFT)] = if layout.entries[index].is_some() {
-        normal
-    } else {
+    // かな入力の Shift は通常面。ただし配列表にない位置と、最上段の数字のように通常面が JIS と同じ位置は、JIS の Shift 側
+    row[usize::from(KANA_SHIFT)] = if kana_shift_is_jis(layout, key) {
         row[usize::from(SHIFT)]
+    } else {
+        normal
     };
     if let Some((_, ctrl)) = CHAR_KEY_CTRL.iter().find(|(v, _)| *v == vk) {
         row[usize::from(CTRL)] = ctrl[0];

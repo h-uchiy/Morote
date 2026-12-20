@@ -17,7 +17,7 @@ use kasane_core::encoding::{
 };
 use kasane_core::jis::JIS_KEYS;
 use kasane_core::key::CHAR_KEYS;
-use kasane_core::layout::{InputMode, Role, char_of, nicola};
+use kasane_core::layout::{InputMode, Role, char_of, kana_shift_is_jis, nicola};
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 
 const SHIFT: u8 = 0x01;
@@ -426,13 +426,14 @@ fn char_keys_follow_layout() {
         assert_eq!(t.char(vk, LEFT_FACE_BIT), alnum, "{position} L");
         assert_eq!(t.char(vk, RIGHT_FACE_BIT), alnum, "{position} R");
         assert_eq!(t.char(vk, MARK_BIT), None, "{position} M");
-        // かな: 修飾なしと Shift は通常面（配列表にない位置の Shift は JIS の Shift 側）、L・R はシフト面
+        // かな: 修飾なしと Shift は通常面（配列表にない位置と、通常面が JIS と同じ位置の Shift は JIS の Shift 側）、
+        // L・R はシフト面
         let normal = kana(*key, layout.normal_face());
         assert_eq!(t.char(vk, KANA), normal, "{position} かな");
-        let shifted = if layout.entries[index].is_some() {
-            normal
-        } else {
+        let shifted = if kana_shift_is_jis(layout, *key) {
             alnum_shift
+        } else {
+            normal
         };
         assert_eq!(t.char(vk, KANA | SHIFT), shifted, "{position} かな Shift");
         assert_eq!(
