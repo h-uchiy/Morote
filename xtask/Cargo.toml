@@ -8,6 +8,8 @@ publish = false
 
 [dependencies]
 anyhow = "1.0.105"
+cc = "1"
+kasane-core = { path = "../crates/kasane-core" }
 
 [lints]
 workspace = true

@@ -1,0 +1,27 @@
+#include <windows.h>
+#include "generated/version.h"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION KASANE_VERSION_COMMA
+PRODUCTVERSION KASANE_VERSION_COMMA
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DLL
+FILESUBTYPE VFT2_DRV_KEYBOARD
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041104B0"
+        BEGIN
+            VALUE "FileDescription", "Kasane keyboard layout (NICOLA)\0"
+            VALUE "FileVersion", KASANE_VERSION_STR
+            VALUE "InternalName", "kbdkasane\0"
+            VALUE "OriginalFilename", "kbdkasane.dll\0"
+            VALUE "ProductName", "Kasane\0"
+            VALUE "ProductVersion", KASANE_VERSION_STR
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0411, 0x04B0
+    END
+END
