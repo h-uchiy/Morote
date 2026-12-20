@@ -20,7 +20,7 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # 前のタグとの差分を見るため
       - uses: dtolnay/rust-toolchain@stable
@@ -80,7 +80,7 @@ jobs:
 
       - name: 試し運転の成果物を置く
         if: github.event_name != 'push'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.package.outputs.name }}
           path: |

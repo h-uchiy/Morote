@@ -1,17 +1,18 @@
-# 引き継ぎメモ（2026-12-20 更新）
+# 引き継ぎメモ（2026-12-21 更新）
 
 クラウドセッションからローカル（UM790Pro）の Claude Code へ作業を引き継ぐためのメモ。
 決定事項の正本は憲章と仕様であり、本メモはその要約と、仕様に書いていない調査メモである。
 
 ## 現在の状態
 
-- 憲章: `.specify/memory/constitution.md`（v2.0.1、原則 I〜VIII）
+- 憲章: `.specify/memory/constitution.md`（v2.0.2、原則 I〜VIII）
 - MVP 仕様: `specs/001-nicola-mvp/spec.md`（Clarifications 済み、`[NEEDS CLARIFICATION]` なし）
 - 品質チェックリスト: `specs/001-nicola-mvp/checklists/requirements.md`（全項目合格）
-- Spec Kit の進捗: constitution → specify → clarify → plan → tasks まで完了。
-  plan の成果物は `specs/001-nicola-mvp/` の plan.md・research.md・data-model.md・contracts/・quickstart.md。
-  plan で見つかった仕様の修正（SC-002、Shift、詳細ログ）は 2026-12-19 に spec に反映済み。
-  tasks.md（T001〜T071）を 2026-12-20 に作成し、`/speckit-analyze` の指摘（YAGNI と拡張点の判断、切替と緊急脱出の重なり、操作に使ったキーの扱いなど）を反映した。**次は T001（開発環境）と spike（T007〜T016）から実装を始める**。
+- Spec Kit の進捗（2026-12-21）: constitution → specify → clarify → plan → tasks → implement。
+  US1〜US5 と Polish の文書・ライセンス（T066〜T068）まで実装した。T016 まで値を確定し、T015 は済んだ分を research.md R-12 に追記した。
+  **残りは実機での確認**: T069〜T071、spike の T009・T011、別の PC での T052・T053 など。一覧は
+  `specs/001-nicola-mvp/checklists/manual-results.md` の「未実施の確認」にある。
+- 配布: GitHub の Releases に v0.1.0-alpha.1 の下書き（非公開）がある。タグを push するとリリース用のワークフローが下書きを作る（docs/versioning.md）。
 - Spec Kit のスクリプトは Python 版（`.specify/scripts/python/`）。Windows では `python` で実行できる。
 
 ## 開発環境（2026-12-20 に確認、T001）
