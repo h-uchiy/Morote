@@ -204,9 +204,13 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 
 **Purpose**: 文書、ライセンス、性能と安定性の確認
 
-- [ ] T066 [P] README.md に利用者向けの手順を書く: Interception の導入、`morote layout install`、Microsoft IME をかな入力にする設定、起動、切替と緊急脱出のキー操作、ログオン時に自動起動する手動の設定、削除の手順
-- [ ] T067 [P] THIRD-PARTY-NOTICES.md と licenses/interception/ に、Interception の LGPL-3.0 の本文・ソースの入手先と「非商用のみ無償で、商用利用には Interception の商用ライセンスが必要」という注意を置く（spec.md の Assumptions、憲章 技術的制約）
-- [ ] T068 [P] .github/workflows/ci.yml に、`cargo xtask gen-kbd` で生成した docs/substitutes.md がリポジトリ内のものと一致することの確認を加える
+- [x] T066 [P] README.md に利用者向けの手順を書く: Interception の導入、`morote layout install`、Microsoft IME をかな入力にする設定、起動、切替と緊急脱出のキー操作、ログオン時に自動起動する手動の設定、削除の手順
+- [x] T067 [P] THIRD-PARTY-NOTICES.md と licenses/interception/ に、Interception の LGPL-3.0 の本文・ソースの入手先と「非商用のみ無償で、商用利用には Interception の商用ライセンスが必要」という注意を置く（spec.md の Assumptions、憲章 技術的制約）
+- [x] T068 [P] .github/workflows/ci.yml に、`cargo xtask gen-kbd` で生成した docs/substitutes.md がリポジトリ内のものと一致することの確認を加える
+  - T066（2026-12-21）: README には概要を書き、くわしい手順は docs/install.md に置いた（ログオン時の自動起動の節を追加）。
+  - T067（2026-12-21）: Interception は同梱しない（docs/versioning.md）ので、LGPL-3.0 の本文は置かず、THIRD-PARTY-NOTICES.md に入手先と利用条件の注意を書いた。
+    代わりに、`morote.exe` に組み込まれる Rust のクレートのライセンスの本文を `cargo xtask notices` で生成して載せ、リリースの zip にも入れた。
+  - T068（2026-12-21）: CI の `cargo xtask check-docs`（T026 の後に追加）が docs/substitutes.md を確かめている。THIRD-PARTY-NOTICES.md の確認も加えた。
 - [ ] T069 SC-002 と SC-007 の確認: 単独打鍵と同時打鍵の確定の遅延を、詳細ログ（`log.debug = true`）の `TraceEvent.Timing` で測る。判定はそろった時点・期限の時刻で確定するので、遅延は「期限からの遅れ + 処理時間」になる。これを集計する小さなスクリプトを scripts/latency.py に作り、99 パーセンタイルが 5 ms 以内であること（SC-002）を確かめる。アイドル時の CPU 使用率（quickstart.md シナリオ 14）を確かめて specs/001-nicola-mvp/checklists/manual-results.md に記録する
 - [ ] T070 SC-004 の確認: 30 分間の通常のタイピングで、取りこぼし・重複・押されたままのキーが 0 件であることを、詳細ログの `TraceEvent.Injected` の推移とあわせて確かめ、specs/001-nicola-mvp/checklists/manual-results.md に記録する
 - [ ] T071 quickstart.md の全シナリオを通しで実行し、結果を specs/001-nicola-mvp/checklists/manual-results.md にまとめ、docs/handoff.md の状態を更新する。SC-006（既存の親指シフトソフトからの乗り換えが 15 分以内）は、開発者自身が親指の友 Mk-2 から乗り換えて判定時間・親指キーを調整し、普段どおり入力できるまでの時間を記録する

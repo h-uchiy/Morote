@@ -31,7 +31,7 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      # 生成物（kbd/generated、docs/substitutes.md）が配列表と一致しているか
+      # 生成する文書（docs/substitutes.md、THIRD-PARTY-NOTICES.md）が配列表・依存のクレートと一致しているか
       - run: cargo xtask check-docs
       # レイアウト DLL の結合テスト（crates/morote/tests/kbd_dll.rs）は、ビルドした DLL を読み込む
       - run: cargo xtask build-kbd

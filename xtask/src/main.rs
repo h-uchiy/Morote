@@ -2,11 +2,13 @@
 //!
 //! - `cargo xtask gen-kbd`: 配列表からレイアウト DLL のデータ表と代替文字の一覧を生成する（T031）
 //! - `cargo xtask build-kbd`: 生成してから、レイアウト DLL をビルドする（T033。Windows のみ）
-//! - `cargo xtask check-docs`: 生成する文書（docs/substitutes.md）がリポジトリのものと一致するかを確かめる（CI 用）
+//! - `cargo xtask notices`: 第三者のライセンスの表示（THIRD-PARTY-NOTICES.md）を生成する（T067）
+//! - `cargo xtask check-docs`: 生成する文書（docs/substitutes.md、THIRD-PARTY-NOTICES.md）がリポジトリのものと一致するかを確かめる（CI 用）
 
 mod build_kbd;
 mod gen_kbd;
 mod jis106;
+mod notices;
 
 use std::path::{Path, PathBuf};
 
@@ -58,14 +60,23 @@ fn version_h() -> String {
 }
 
 fn check_docs(root: &Path) -> Result<()> {
+    let read = |path: &Path| {
+        std::fs::read_to_string(path)
+            .unwrap_or_default()
+            .replace("\r\n", "\n")
+    };
     let path = substitutes_path(root);
-    let expected = gen_kbd::substitutes_md(morote_core::layout::nicola());
-    let actual = std::fs::read_to_string(&path)
-        .unwrap_or_default()
-        .replace("\r\n", "\n");
-    if actual != expected {
+    if read(&path) != gen_kbd::substitutes_md(morote_core::layout::nicola()) {
         bail!(
             "{} が配列表と一致しません。cargo xtask gen-kbd を実行してください",
+            path.display()
+        );
+    }
+    println!("一致しています: {}", path.display());
+    let path = notices::notices_path(root);
+    if read(&path) != notices::notices_md(root)? {
+        bail!(
+            "{} が依存のクレートと一致しません。cargo xtask notices を実行してください",
             path.display()
         );
     }
@@ -79,8 +90,14 @@ fn main() -> Result<()> {
         Some("gen-kbd") => generate(&root),
         Some("build-kbd") => build_kbd::build(&root),
         Some("check-docs") => check_docs(&root),
+        Some("notices") => {
+            let path = notices::notices_path(&root);
+            write(&path, &notices::notices_md(&root)?)?;
+            println!("生成しました: {}", path.display());
+            Ok(())
+        }
         _ => {
-            eprintln!("使い方: cargo xtask <gen-kbd | build-kbd | check-docs>");
+            eprintln!("使い方: cargo xtask <gen-kbd | build-kbd | notices | check-docs>");
             std::process::exit(2);
         }
     }
