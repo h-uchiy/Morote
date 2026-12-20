@@ -14,6 +14,8 @@ Windows 11 で、NICOLA 配列の親指シフト入力を提供する。方式�
 
 常駐部は入力モードを一切見ないので、モードずれが原理的に起きない。
 濁音・半濁音で未確定文字列が確定する Mk-2 の問題は、濁点キーの VK の選び方で避ける（[research.md R-03](./research.md#r-03-濁音半濁音で未確定文字列を確定させない方法fr-014sc-010)）。
+Interception は古いクロス署名のドライバで、Windows の新しい署名の方針のもとで導入できなくなるおそれがある（[research.md R-06](./research.md#r-06-interception-との連携)）。
+そのため、入出力の方式を差し替えられる設計にする。OS に依存しない処理はエンジンの `Session` にまとめ、Interception 版はその入出力の方式の 1 つとして作る（[research.md R-14](./research.md#r-14-入出力の方式を差し替えられる設計開放閉鎖の原則)）。
 方式の前提のうち実機でしか確かめられないものは、実装の最初の段階で検証（spike）する（[research.md R-12](./research.md#r-12-実機検証spikeの計画)）。
 
 ## Technical Context
@@ -46,13 +48,13 @@ Interception 連携とアプリでの入力は [quickstart.md](./quickstart.md) 
 
 | 原則 | 確認内容 | 結果 |
 |---|---|---|
-| I. 入力を失わない | 緊急脱出のキー操作を固定し、設定に依存させない（R-11）。送った押下のうち解放していないものを記録し、終了・素通しへの移行時に解放する（data-model §8）。仮想修飾キーは押下の直後に解放する（R-02）。強制終了しても Interception のフィルタが外れる | 適合 |
+| I. 入力を失わない | 緊急脱出のキー操作を固定し、設定に依存させない（R-11）。送った押下のうち解放していないものを `Session` が記録し、終了・素通しへの移行時に解放する（data-model §8）。これらは入出力の方式によらず共通で、Linux の自動テストで確かめる。仮想修飾キーは押下の直後に解放する（R-02）。強制終了しても Interception のフィルタが外れる | 適合 |
 | II. 純粋なエンジン | 判定・符号化・配列表・設定の解析を `kasane-core` に置く。OS・ファイル I/O・時刻の取得・ログの出力先に依存させない（状態遷移の記録はエンジンが定義するトレイトに渡す。R-10）。時刻は `KeyEvent.time` と `on_timer(now)` で渡す（contracts/engine-api.md）。Linux の CI でテストする | 適合 |
 | III. テストファースト | 判定を表形式テストで先に書く。配列表は全キー × 全面をテストする（SC-001）。詳細ログにキーの識別情報が出ないことも自動テストで確かめる（SC-011）。タスクではテストを実装より前に置く | 適合（tasks で順序を守る） |
 | IV. 設定ファイルが唯一の真実 | 利用者が変えられる振る舞いは `config.toml` だけで決まる（contracts/config-file.md）。常駐部は GUI なしで完結する | 適合 |
 | V. 低遅延・軽量 | 期限までだけ待ち、期限がなければ無限に待つ（R-07）。出力バッファを再利用する。ログは別スレッドで書く（R-10） | 適合（S7 で遅延を実測する） |
 | VI. 小さく始める | 配列表の形式は面の数・親指キーの数を固定しない（contracts/layout-definition.md）。MVP に要らない機能（連続シフト、零遅延、配列の編集）は作らない | 適合 |
-| VII. SOLID・DRY・YAGNI | 依存の向きは `kasane` → `kasane-core` の一方向。配列表・JIS 配列表・符号化の値・既定の設定は 1 か所にだけ定義し、DLL・テスト・文書はそこから作る。Interception のバインディングは必要な 7 関数だけを手で書く | 適合 |
+| VII. SOLID・DRY・YAGNI | 依存の向きは `kasane` → `kasane-core` の一方向。入出力の方式は `InputBackend` の実装として足せる（開放閉鎖の原則。R-14）。MVP で作るのは Interception 版だけで、方式を選ぶ設定は置かない（YAGNI）。配列表・JIS 配列表・符号化の値・既定の設定は 1 か所にだけ定義し、DLL・テスト・文書はそこから作る。Interception のバインディングは必要な 7 関数だけを手で書く | 適合 |
 | VIII. 日本語 | ドキュメント・コメントは日本語、識別子は英語 | 適合 |
 | 技術的制約: ライセンス | `interception.dll` は実行時に読み込む動的リンクで、同梱時に LGPL-3.0 の本文とソースの入手先を添える。Mk-2 のソースは流用しない（レイアウト DLL は `kbd.h` と Microsoft のサンプルを参考に自前で書く） | 適合 |
 | 技術的制約: 常駐部は Rust | 常駐部とエンジンは Rust。レイアウト DLL は常駐部ではなく、OS が読み込むデータの DLL なので C で書く（R-04） | 適合 |
@@ -105,18 +107,23 @@ crates/
 │   │   ├── judge.rs          # 同時打鍵の判定（状態機械）
 │   │   ├── encoding.rs       # 仮想修飾キー・濁点キーの値と、出力 → ストローク列の変換
 │   │   ├── config.rs         # 設定ファイルの解析・検証・既定値
-│   │   └── trace.rs          # 判定の状態遷移の記録（キーの種類だけを持つ型とトレイト）
+│   │   ├── trace.rs          # 判定の状態遷移の記録（キーの種類だけを持つ型とトレイト）
+│   │   ├── chord.rs          # 切替・緊急脱出のキー操作の検出
+│   │   ├── injected.rs       # 送った押下の記録と一括解放
+│   │   └── session.rs        # 入出力の方式によらない処理のまとめ（状態 Active / Bypassed / Failsafe）
 │   └── tests/
 │       ├── judge_table.rs    # 判定の表形式テスト
 │       ├── layout.rs         # 配列表の全キー × 全面（SC-001）
+│       ├── encoding.rs
+│       ├── session.rs        # 切替・緊急脱出・一括解放・設定の切替
 │       ├── config.rs
 │       └── trace_privacy.rs  # 全キーを打鍵した記録にキーの識別情報が出ないこと（SC-011）
 └── kasane/                   # 常駐部（Windows 専用の実行ファイル）
     ├── src/
     │   ├── main.rs           # コマンドライン（run / layout install / layout uninstall）
-    │   ├── interception.rs   # interception.dll の実行時読み込みと FFI
-    │   ├── resident.rs       # メインループ、状態（Active / Bypassed / Failsafe）、緊急脱出
-    │   ├── injected.rs       # 送った押下の記録と一括解放
+    │   ├── resident.rs       # 起動・終了の手順（設定の読み込み、入出力の方式の選択、Ctrl+C とパニックの処理）
+    │   ├── backend.rs        # 入出力の方式のトレイト InputBackend
+    │   ├── interception.rs   # Interception 版の InputBackend（interception.dll の実行時読み込み、FFI、メインループ）
     │   ├── watcher.rs        # 設定ファイルの監視と再読み込み
     │   ├── layout_install.rs # レイアウト DLL の導入・削除・検出
     │   └── logging.rs        # ログの出力先。詳細レベルでは trace の記録を書き出す
@@ -138,17 +145,20 @@ docs/
 
 **Structure Decision**: Rust のワークスペースに 2 つのクレートを置く。
 `kasane-core` が純粋なエンジン、`kasane` が Windows 専用の常駐部で、依存は常駐部 → エンジンの一方向である（原則 II、VII）。
+入出力の方式によらない処理（キー操作の検出、判定、符号化、送った押下の記録、状態）はエンジンの `Session` に置く。
+常駐部は `InputBackend` の実装（MVP は Interception 版）と、起動・設定・ログ・導入の処理だけを持つ（R-14）。
+将来のキーフック型や自前のドライバは、`InputBackend` の実装を足して対応する（R-15）。
 レイアウト DLL は OS が読み込む C の DLL として `kbd/` に分ける。
 配列表は `layouts/nicola.toml` に 1 つだけ置き、エンジン・DLL・文書はそこから作る（原則 VII DRY、FR-016）。
 クレートをこれ以上分けないのは YAGNI のためである。配列表と設定の解析は、エンジンの中のモジュールとして責務を分ける。
 
 ## 実装の順序（tasks への申し送り）
 
-1. **実機検証（spike）**: research.md R-12 の S1〜S7。結果を research.md に追記し、`contracts/kbd-encoding.md` の暫定値を確定する。
-   S1・S2・S5 のいずれかが不合格なら、方式（R-02・R-03・R-05）を見直してから先に進む。
-2. **エンジン**: 判定の表形式テスト → 判定の実装 → 配列表・符号化 → 設定の解析（US1・US4 の中核）。
+1. **実機検証（spike）**: research.md R-12 の S1〜S9。結果を research.md に追記し、`contracts/kbd-encoding.md` の暫定値を確定する。
+   S1・S2・S5 のいずれかが不合格なら、方式（R-02・R-03・R-05）を見直してから先に進む。S8 が不合格なら R-15 の優先度を上げる。
+2. **エンジン**: 判定の表形式テスト → 判定の実装 → 配列表・符号化 → セッション（切替・緊急脱出・一括解放）→ 設定の解析（US1・US2・US4 の中核）。
 3. **レイアウト DLL**: 生成・ビルド・結合テスト（US1、US3、SC-009）。
-4. **常駐部**: Interception 連携 → 切替・緊急脱出・素通し（US2）→ 設定の監視（US4）→ ログ・未導入の検出（US5）→ 導入・削除のコマンド。
+4. **常駐部**: `InputBackend` と Interception 版 → 起動・終了の手順（US2）→ 設定の監視（US4）→ ログ・未導入の検出（US5）→ 導入・削除のコマンド。
 5. **手動検証**: quickstart.md の全シナリオ。
 
 ## Complexity Tracking

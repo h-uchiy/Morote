@@ -62,6 +62,38 @@ impl Encoder {
 - `RawStroke` はスキャンコード、押下/解放、`E0` の有無だけを持つ。Interception の型には依存しない。
   Interception の型への変換は常駐部が行う（依存の向きは常駐部 → エンジン）。
 
+## セッション（`Session`）
+
+入出力の方式によらない処理をまとめた、常駐部の入出力の方式（`InputBackend`）が使う唯一の入口である
+（[research.md R-14](../research.md#r-14-入出力の方式を差し替えられる設計開放閉鎖の原則)、[data-model.md §8](../data-model.md#8-セッションの状態session)）。
+
+```rust
+impl Session {
+    pub fn new(config: &Config, layout: &Layout, trace: Box<dyn TraceSink>) -> Self;
+
+    /// 受け取ったキーイベントを処理し、送るストロークを `out` に追加する。
+    /// 緊急脱出のキー操作を検出したら、一括解放のストロークを追加して `Control::Exit` を返す。
+    pub fn on_input(&mut self, event: KeyEvent, out: &mut Vec<RawStroke>) -> Control;
+
+    /// 期限が来たときに呼ぶ。
+    pub fn on_timer(&mut self, now: Timestamp, out: &mut Vec<RawStroke>);
+
+    /// 次に `on_timer` を呼ぶべき時刻。
+    pub fn next_deadline(&self) -> Option<Timestamp>;
+
+    /// 新しい設定に切り替える。判定待ちのキーを先に確定する（FR-022）。
+    pub fn apply_config(&mut self, config: &Config, out: &mut Vec<RawStroke>);
+
+    /// 送ったまま解放していないキーの解放をすべて出力し、`Failsafe` に移る（回復不能なエラー、Ctrl+C、終了の前）。
+    pub fn release_all(&mut self, out: &mut Vec<RawStroke>);
+}
+
+pub enum Control { Continue, Exit }
+```
+
+- 入出力の方式は `Session` の中身（判定、キー操作、状態）を知らない。方式を足しても `Session` は変えない（開放閉鎖の原則）。
+- どのキーボードから来たか（Interception のデバイス番号など）は `Session` に渡さない。送り先の決め方は方式の側の責務である。
+
 ## 設定（`config` モジュール）
 
 ```rust

@@ -11,7 +11,7 @@
 - Spec Kit の進捗: constitution → specify → clarify → plan → tasks まで完了。
   plan の成果物は `specs/001-nicola-mvp/` の plan.md・research.md・data-model.md・contracts/・quickstart.md。
   plan で見つかった仕様の修正（SC-002、Shift、詳細ログ）は 2026-12-19 に spec に反映済み。
-  tasks.md（T001〜T063）を 2026-12-20 に作成。**次は `/speckit-analyze`、その後 T001（開発環境）と spike（T007〜T014）から実装を始める**。
+  tasks.md（T001〜T070）を 2026-12-20 に作成。**次は `/speckit-analyze`、その後 T001（開発環境）と spike（T007〜T014）から実装を始める**。
 - Spec Kit のスクリプトは Python 版（`.specify/scripts/python/`）。Windows では `python` で実行できる。
 
 ## 確定した主な決定事項
@@ -39,6 +39,12 @@
   次のフィーチャーでの論点: 管理者権限のインストーラー（MSI 想定）、再起動、Interception の再配布ライセンス、
   Interception が winget にあるか（依存指定できるか）、コード署名と SmartScreen
 - ドキュメント・コメントは日本語、識別子は英語（憲章 原則 VIII）
+- Interception は 2011 年の証明書によるクロス署名のドライバで、2015 年より前の証明書の例外で読み込まれている。
+  Microsoft は 2026 年 4 月から Windows 11 24H2 以降でクロス署名のドライバを既定で信頼しない方針に移っており、
+  将来 Interception を導入できなくなるおそれがある（research.md R-06、実機検証 S8）。
+  そのため、入出力の方式を差し替えられる設計にした: OS に依存しない処理はエンジンの `Session`、
+  入出力は常駐部の `InputBackend` の実装（MVP は Interception 版だけ）。将来の選択肢はキーフック型（独自レイアウトはそのまま使う）と
+  自前のフィルタドライバ（アテステーション署名に EV 証明書が要る）（research.md R-14、R-15）
 - プロジェクト名を ThumbShift から Kasane に改めた（2026-12-20）。識別子は次のとおり:
   リポジトリ `h-uchiy/kasane`、実行ファイル `kasane.exe`、クレート `kasane-core`（エンジン）と `kasane`（常駐部。どちらも crates.io には公開しない）、
   設定 `%APPDATA%\Kasane`、ログ `%LOCALAPPDATA%\Kasane`、レジストリ `HKLM\SOFTWARE\Kasane`、レイアウト DLL `kbdkasane.dll`、
