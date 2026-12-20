@@ -52,6 +52,7 @@ Copy-Item .\target\kbd\kbdkasane.dll .\target\release\
 
 事前に、Windows の設定で Microsoft IME を「かな入力」にしておく。
 かなではなく英字が出るアプリがあれば、そのアプリで IME の入力方式がローマ字入力になっていないか確かめる（T040 の Windows Terminal で起きた）。
+最上段の親指シフトの「/」が「・」になるときは、IME の設定の「記号」を「「」／」などにする（IME が `/` を「・」に変える設定のため。NICOLA の「・」は影響を受けない）。
 
 ## 4. 手動検証のシナリオ
 
