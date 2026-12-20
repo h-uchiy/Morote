@@ -37,10 +37,18 @@ cargo xtask gen-kbd          # 配列表からレイアウト DLL のデータ�
 cargo xtask build-kbd        # レイアウト DLL をビルドする
 cargo build --release -p kasane
 cargo test -p kasane     # ビルドした DLL を配列表と照合する結合テストを含む
+# Interception の配布物の DLL を kasane.exe と同じフォルダに置く（kasane はこのフォルダの DLL だけを読み込む）
+Copy-Item <Interception の展開先>\library\x64\interception.dll .\target\release\
+Copy-Item .\target\kbd\kbdkasane.dll .\target\release\
 .\target\release\kasane.exe layout install
 ```
 
 期待する結果: 「再起動後に有効になる」と表示され、終了コードは 0。Windows を再起動する。
+
+- 別のレイアウト（Mk-2 や、実機検証の検証用レイアウト `kbdkspk.dll`）が `LayerDriver JPN` に設定されていると、
+  それが「元の値」として保存され、削除のときにそれに戻る。先にそのソフトの手順で外し、Windows 標準の値（`kbd106.dll`）に戻しておく。
+- 紅皿などのキーフック型の配列変換ソフトは止めておく（Interception で送ったキーを横取りするため。research.md の S2・S4 の結果）。
+- 終了するには、`kasane run` を起動したコンソールで Ctrl+C を押す。
 
 事前に、Windows の設定で Microsoft IME を「かな入力」にしておく。
 
@@ -51,7 +59,7 @@ cargo test -p kasane     # ビルドした DLL を配列表と照合する結合
 | # | 手順 | 期待する結果 | 仕様 |
 |---|---|---|---|
 | 1 | 常駐部を起動しないで、メモ帳でかな入力・英数入力をする | かな入力では NICOLA の通常面（単独打鍵）の文字、英数入力では英字配列で入力される | US2-4、SC-009 |
-| 2 | 常駐部を起動し、メモ帳のかな入力で `A` の位置のキーを単独で打つ。続けて左親指キーとの同時打鍵、`H` の位置のキーと左親指キー（親指キーが先）を試す | 「う」「を」「ぱ」 | US1-1〜3 |
+| 2 | 常駐部を起動し、メモ帳のかな入力で `A` の位置のキーを単独で打つ。続けて左親指キーとの同時打鍵、`H` の位置のキーと左親指キー（親指キーが先）を試す | 「う」「を」「ば」 | US1-1〜3 |
 | 3 | 親指キーを単独で打つ | 変換・無変換が働く | US1-5 |
 | 4 | 英数入力で、単独打鍵と同時打鍵をする。Shift を押しながら文字キーを打つ | 単独打鍵と同時打鍵は同じ英字になる。Shift では大文字がすぐに出る | US3-1〜2、US1-9、FR-012、FR-008 |
 | 5 | キー操作・言語バーのクリック・ウィンドウ切替で入力モードを変え、直後に打鍵する | 実際の入力モードどおりの文字になる | US3、SC-008 |

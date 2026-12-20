@@ -6,9 +6,6 @@
 //! トレイトは受信の 1 回ごとではなく、ループ全体（`run`）を単位にする。
 //! 方式の型（Interception のデバイス番号やストロークなど）は、このトレイトの外に出さない。
 
-// 起動の手順（T039）ができるまでは、使う所がない
-#![allow(dead_code)]
-
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -67,6 +64,7 @@ pub enum ExitReason {
 #[derive(Debug)]
 pub struct RunContext<'a> {
     /// 新しい設定（設定ファイルの再読み込み。FR-022）
+    #[allow(dead_code)] // 設定の切替（tasks.md T057）で読む
     pub configs: &'a Receiver<Config>,
     /// `true` になったら、送ったまま解放していないキーの解放を送ってから `ExitReason::Stopped` で戻る
     pub stop: &'a AtomicBool,

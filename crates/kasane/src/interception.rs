@@ -4,28 +4,27 @@
 //! プロセスが起動前に止まって案内を出せないため。FR-027）。必要な 7 関数だけを `interception.h` に合わせて宣言する。
 //! コンテキストは `Drop` で必ず破棄する。破棄するとフィルタが外れ、キー入力は OS に通常どおり届く。
 //!
-//! Interception 版の `InputBackend`（イベントループ）は tasks.md T038 で作る。
-
-// イベントループ（T038）とコマンドライン（T039）ができるまでは、ここの多くを使う所がない
-#![allow(dead_code)]
+//! Interception 版の `InputBackend`（イベントループ）は `InterceptionBackend`（tasks.md T038）。
 
 use std::ffi::{CStr, c_void};
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
+use std::time::Instant;
 
 use kasane_core::encoding::RawStroke;
-use kasane_core::key::{KeyAction, PhysicalKey};
+use kasane_core::key::{KeyAction, KeyEvent, PhysicalKey, Timestamp};
+use kasane_core::session::{Control, Session};
 use windows_sys::Win32::Foundation::{GetLastError, HMODULE};
 use windows_sys::Win32::System::LibraryLoader::{
     GetProcAddress, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
 };
 
-use crate::backend::OpenError;
+use crate::backend::{ExitReason, InputBackend, OpenError, RunContext};
 
 /// `interception.h` の `InterceptionKeyState`。
 pub const KEY_UP: u16 = 0x01;
 pub const KEY_E0: u16 = 0x02;
-pub const KEY_E1: u16 = 0x04;
 /// 押下・解放・E0 以外のビット（E1、ターミナルサービスの印など）
 const KEY_OTHER_FLAGS: u16 = !(KEY_UP | KEY_E0);
 
@@ -233,12 +232,6 @@ impl Context<'_> {
         unsafe { (self.api().set_filter)(self.raw, self.api().is_keyboard, FILTER_KEY_ALL) };
     }
 
-    /// フィルタを外す（キー入力をすべて OS に直接届ける）。
-    pub fn clear_filter(&self) {
-        // SAFETY: 同上。フィルタ 0 は「何も受け取らない」。
-        unsafe { (self.api().set_filter)(self.raw, self.api().is_keyboard, 0) };
-    }
-
     /// ストロークが届くまで最大 `timeout_ms` ミリ秒（`INFINITE` なら無期限）待つ。届いたデバイス番号、期限なら `None`。
     pub fn wait(&self, timeout_ms: u32) -> Option<Device> {
         // SAFETY: raw は有効なコンテキスト。
@@ -285,6 +278,129 @@ impl Drop for Context<'_> {
     }
 }
 
+/// Interception 版の入出力の方式（tasks.md T038、research.md R-06・R-07）。
+#[derive(Debug)]
+pub struct InterceptionBackend {
+    library: Library,
+}
+
+impl InterceptionBackend {
+    /// DLL を読み込み、ドライバが読み込まれていること（コンテキストを作れること）を確かめる（FR-027）。
+    pub fn open(path: &Path) -> Result<Self, OpenError> {
+        let library = Library::load(path)?;
+        drop(library.create_context()?);
+        Ok(Self { library })
+    }
+}
+
+/// 待ちの精度を約 1 ms にする（`timeBeginPeriod(1)`。R-07）。戻すのは `Drop`。
+struct TimerResolution;
+
+impl TimerResolution {
+    fn begin() -> Self {
+        // SAFETY: 引数は 1 ms。対になる timeEndPeriod は Drop で呼ぶ。
+        unsafe { windows_sys::Win32::Media::timeBeginPeriod(1) };
+        Self
+    }
+}
+
+impl Drop for TimerResolution {
+    fn drop(&mut self) {
+        // SAFETY: begin で呼んだ timeBeginPeriod(1) と対にする。
+        unsafe { windows_sys::Win32::Media::timeEndPeriod(1) };
+    }
+}
+
+/// 期限までの待ち時間（ミリ秒、切り上げ）。期限がなければ無期限。
+fn timeout_ms(deadline: Option<Timestamp>, now: Timestamp) -> u32 {
+    match deadline {
+        None => INFINITE,
+        Some(d) if d <= now => 0,
+        Some(d) => u32::try_from((d - now).div_ceil(1000)).unwrap_or(INFINITE - 1),
+    }
+}
+
+impl InputBackend for InterceptionBackend {
+    fn name(&self) -> &'static str {
+        "Interception"
+    }
+
+    fn run(&mut self, session: &mut Session, context: RunContext<'_>) -> ExitReason {
+        let _resolution = TimerResolution::begin();
+        let ctx = match self.library.create_context() {
+            Ok(ctx) => ctx,
+            Err(e) => return ExitReason::Failed(e.to_string()),
+        };
+        ctx.filter_all_keyboards();
+        let start = Instant::now();
+        let now = || start.elapsed().as_micros() as Timestamp;
+        // 送り先: 直近にストロークを受け取ったキーボード（R-06）
+        let mut last_device: Option<Device> = None;
+        // キー処理の経路でメモリ確保を繰り返さないよう、バッファは使い回す（憲章 原則 V）
+        let mut raw: Vec<RawStroke> = Vec::with_capacity(32);
+        let mut strokes: Vec<KeyStroke> = Vec::with_capacity(32);
+        let send =
+            |device: Option<Device>, raw: &mut Vec<RawStroke>, strokes: &mut Vec<KeyStroke>| {
+                strokes.clear();
+                strokes.extend(raw.iter().map(from_raw));
+                raw.clear();
+                if strokes.is_empty() {
+                    return;
+                }
+                let Some(device) = device else {
+                    tracing::warn!(
+                        count = strokes.len(),
+                        "送り先のキーボードがないため、ストロークを送れませんでした"
+                    );
+                    return;
+                };
+                let sent = ctx.send(device, strokes);
+                if sent != strokes.len() {
+                    tracing::warn!(
+                        sent,
+                        total = strokes.len(),
+                        "ストロークの一部を送れませんでした"
+                    );
+                }
+            };
+        loop {
+            // 停止の要求は、ストロークを受け取るか期限が来て目を覚ましたときに見る
+            // （Ctrl+C のキー自体もここを通るので、キーを離せばすぐに目を覚ます）
+            if context.stop.load(Ordering::SeqCst) {
+                return ExitReason::Stopped;
+            }
+            match ctx.wait(timeout_ms(session.next_deadline(), now())) {
+                None => {
+                    session.on_timer(now(), &mut raw);
+                    send(last_device, &mut raw, &mut strokes);
+                }
+                Some(device) => {
+                    let Some(stroke) = ctx.receive(device) else {
+                        continue;
+                    };
+                    let time = now();
+                    last_device = Some(device);
+                    match to_key(&stroke) {
+                        Some((key, action)) => {
+                            let control =
+                                session.on_input(KeyEvent { key, action, time }, &mut raw);
+                            send(last_device, &mut raw, &mut strokes);
+                            if control == Control::Exit {
+                                return ExitReason::EmergencyExit;
+                            }
+                        }
+                        None => {
+                            // E1 付き（Pause）など、エンジンが扱えないストロークはそのまま送る
+                            ctx.send(device, std::slice::from_ref(&stroke));
+                        }
+                    }
+                }
+            }
+        }
+        // ctx の Drop でフィルタが外れ、キー入力は OS に通常どおり届く
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -313,7 +429,7 @@ mod tests {
     #[test]
     /// E1 付きなど、エンジンが扱えないストロークは `None`。
     fn rejects_unsupported_flags() {
-        assert_eq!(to_key(&stroke(0x1D, KEY_E1)), None);
+        assert_eq!(to_key(&stroke(0x1D, 0x04)) /* E1 */, None);
         assert_eq!(to_key(&stroke(0x1E, 0x08)), None);
     }
 
@@ -339,6 +455,15 @@ mod tests {
         let context = library.create_context().unwrap();
         // 何も受け取らない設定のまま、期限 0 で待つと、すぐに戻る
         assert_eq!(context.wait(0), None);
+    }
+
+    #[test]
+    /// 期限までの待ち時間は切り上げ。期限を過ぎていれば 0、期限がなければ無期限。
+    fn timeout_rounds_up() {
+        assert_eq!(timeout_ms(None, 0), INFINITE);
+        assert_eq!(timeout_ms(Some(50_000), 0), 50);
+        assert_eq!(timeout_ms(Some(50_001), 0), 51);
+        assert_eq!(timeout_ms(Some(10), 20), 0);
     }
 
     #[test]

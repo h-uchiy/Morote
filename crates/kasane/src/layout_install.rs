@@ -8,9 +8,6 @@
 //! どの値をどう変えるかの判断（`plan_install`・`plan_uninstall`）は、レジストリの読み書きを `Store` 越しに行い、
 //! 本物のレジストリを使わずにテストできるようにしている。
 
-// コマンドライン（T039）ができるまでは、使う所がない
-#![allow(dead_code)]
-
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -189,10 +186,7 @@ pub fn source_dll() -> Result<PathBuf, InstallError> {
 }
 
 #[cfg(windows)]
-#[allow(unused_imports)] // コマンドライン（T039）で使う
-pub use windows_impl::{
-    RegistryStore, install, is_admin, layout_is_loaded, system_dll_path, uninstall,
-};
+pub use windows_impl::{RegistryStore, install, layout_is_loaded, uninstall};
 
 #[cfg(windows)]
 mod windows_impl {
