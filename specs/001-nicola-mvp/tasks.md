@@ -59,7 +59,7 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 - [x] T013 [P] S8: クロス署名のドライバを信頼しない新しい方針のもとで Interception が読み込まれるかを確かめる: `Microsoft-Windows-CodeIntegrity/Operational` のイベントログ、評価の期間か強制か、許可リストに入っているか。可能なら、新しく入れた Windows 11 でも導入を試す（research.md R-06）
 - [x] T014 [P] S9: spikes/sendinput/ で、`SendInput` のスキャンコード指定（`KEYEVENTF_SCANCODE`）で送った「仮想修飾キー + 文字キー」が、spikes/kbd-min/ の DLL を通って意図した面の文字になるかを確かめる（将来のキーフック型の前提。MVP の合否には関わらない。research.md R-15）（T007 に依存）
 - [ ] T015 S1〜S9 の結果を specs/001-nicola-mvp/research.md の R-12 に追記し、R-02・R-03・R-04・R-05・R-06・R-07 の「暫定」とリスクを確定する
-- [ ] T016 specs/001-nicola-mvp/contracts/kbd-encoding.md の仮想修飾キーのスキャンコード・修飾ビットと、濁点・半濁点キーの方式を確定値に改める。VK は `0xC1`・`0xC2` に決めた（2026-12-20）。スキャンコードは、Windows が USB キーボード（HID）の入力をスキャンコードに変える表で、どのキーにも使われていないものから選ぶ（今の `0x6B`・`0x6C` は F20・F21 のキーが送る値なので使わない）。濁点用の仮想修飾キー M と濁点・半濁点キーのスキャンコード、M の VK（暫定 `0xDF`）も確定する。値は crates/kasane-core/src/encoding.rs の定数を改める（T015 に依存）
+- [ ] T016 specs/001-nicola-mvp/contracts/kbd-encoding.md の仮想修飾キーのスキャンコード・修飾ビットと、濁点・半濁点キーの方式を確定値に改める。VK は `0xC1`・`0xC2` に決めた（2026-12-20）。スキャンコードは、Windows が USB キーボード（HID）の入力をスキャンコードに変える表で、どのキーにも使われていないものから選ぶ（今の `0x6B`・`0x6C` は F20・F21 のキーが送る値なので使わない）。濁点用の仮想修飾キー M と濁点・半濁点キーのスキャンコード、M の VK（暫定 `0xDF`）も確定する。値は crates/kasane-core/src/encoding.rs の定数を改める（T015 に依存）。2026-12-20 に、スキャンコード（L `0x74`、R `0x75`、M `0x6F`、濁点 `0x62`、半濁点 `0x63`）と修飾ビット（`0x10`・`0x20`・`0x40`）を決めた。残りは T015 の後に、濁点の方式（暫定の R-03 の候補 1）と M の VK を確定として扱うかを決めること
 
 ### エンジンの基本の型
 

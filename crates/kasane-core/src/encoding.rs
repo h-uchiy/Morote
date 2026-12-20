@@ -28,31 +28,41 @@ impl VirtualKey {
     }
 }
 
-/// 左シフト面の仮想修飾キー L。VK は決定、スキャンコードは暫定（T016 で選び直す）。
+// スキャンコードは、Windows が USB キーボード（HID）の入力を変換する表でどのキーにも使われず、
+// kbd106.dll でも割り当てのないものから選んだ（contracts/kbd-encoding.md、2026-12-20）。
+
+/// 左シフト面の仮想修飾キー L。
 pub const LEFT_FACE_MODIFIER: VirtualKey = VirtualKey {
-    scan: 0x6B,
+    scan: 0x74,
     vk: 0xC1,
 };
-/// 右シフト面の仮想修飾キー R。VK は決定、スキャンコードは暫定（T016 で選び直す）。
+/// 右シフト面の仮想修飾キー R。
 pub const RIGHT_FACE_MODIFIER: VirtualKey = VirtualKey {
-    scan: 0x6C,
+    scan: 0x75,
     vk: 0xC2,
 };
-/// 濁点用の仮想修飾キー M（R-03 の候補 1）。値は暫定。
+/// 濁点用の仮想修飾キー M（R-03 の候補 1。方式は暫定）。
 pub const MARK_MODIFIER: VirtualKey = VirtualKey {
-    scan: 0x6D,
+    scan: 0x6F,
     vk: 0xDF,
 };
-/// 濁点キー。VK は JIS の「@ ゛」キー（`VK_OEM_3`）と同じ。スキャンコードは暫定。
+/// 濁点キー。VK は JIS の「@ ゛」キー（`VK_OEM_3`）と同じ。
 pub const DAKUTEN_KEY: VirtualKey = VirtualKey {
-    scan: 0x6F,
+    scan: 0x62,
     vk: 0xC0,
 };
-/// 半濁点キー。VK は JIS の「[ ゜」キー（`VK_OEM_4`）と同じ。スキャンコードは暫定。
+/// 半濁点キー。VK は JIS の「[ ゜」キー（`VK_OEM_4`）と同じ。
 pub const HANDAKUTEN_KEY: VirtualKey = VirtualKey {
-    scan: 0x74,
+    scan: 0x63,
     vk: 0xDB,
 };
+
+/// 面の仮想修飾キー L・R と濁点用の M の修飾ビット（レイアウト DLL の `aVkToBits`）。
+/// `kbd.h` の `KBDSHIFT`・`KBDCTRL`・`KBDALT`・`KBDKANA`（0x01〜0x08）と重ならない。
+/// L・R は `kbd.h` の親指シフト用のビット `KBDROYA`・`KBDLOYA` と同じ値。
+pub const LEFT_FACE_BIT: u8 = 0x10;
+pub const RIGHT_FACE_BIT: u8 = 0x20;
+pub const MARK_BIT: u8 = 0x40;
 
 /// 役割に対応する面の仮想修飾キー。
 pub const fn face_modifier(role: Role) -> VirtualKey {
@@ -193,6 +203,17 @@ mod tests {
             }
             assert!(!a.key().is_char_key(), "{:#04x}", a.scan);
             assert!(a.key().name().is_none(), "{:#04x}", a.scan);
+        }
+        // USB キーボード（HID）の変換表が使うスキャンコード（0x01〜0x53 と、Microsoft Learn「About Keyboard Input」の
+        // Scan Codes の表で 0x54〜0x7F に現れるもの）とも、前置きのバイトに紛れる値・0x79 より大きい値とも重ならない
+        const HID_USED: [u16; 28] = [
+            0x54, 0x56, 0x57, 0x58, 0x59, 0x5C, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B,
+            0x6C, 0x6D, 0x6E, 0x70, 0x71, 0x72, 0x73, 0x76, 0x77, 0x78, 0x79, 0x7B, 0x7D, 0x7E,
+        ];
+        for k in VIRTUAL_KEYS {
+            assert!((0x54..=0x79).contains(&k.scan), "{:#04x}", k.scan);
+            assert!(!HID_USED.contains(&k.scan), "{:#04x}", k.scan);
+            assert!(![0x60, 0x61].contains(&k.scan), "{:#04x}", k.scan);
         }
         // 修飾キーの VK は互いに異なる（濁点キーは JIS のキーと同じ VK を共有する）
         let modifiers = [LEFT_FACE_MODIFIER, RIGHT_FACE_MODIFIER, MARK_MODIFIER];
