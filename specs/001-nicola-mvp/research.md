@@ -264,6 +264,22 @@ S1・S2・S5 が不合格なら方式を見直す。S8 が不合格でも MVP �
 | S8 | クロス署名のドライバを信頼しない新しい方針のもとで、Interception が読み込まれるか。評価の期間か強制か、許可リストに入っているか（`Microsoft-Windows-CodeIntegrity/Operational` のイベントログで確かめる） | 強制へ移った状態でも読み込まれる。読み込まれない場合は R-15 の選択肢を MVP の次の優先事項にする | R-06 |
 | S9 | `SendInput` のスキャンコード指定（`KEYEVENTF_SCANCODE`）で送った「仮想修飾キー + 文字キー」が、独自レイアウトを通って意図した面の文字になるか（将来のキーフック型の前提。MVP の合否には関わらない） | 3 面とも配列表どおり | R-15 |
 
+### 検証の結果
+
+#### S8（2026-12-20、開発機）: 合格（ただし新しく入れた環境では未確認）
+
+- 環境: Windows 11 Home 10.0.26300、メモリ整合性（HVCI）有効（`Win32_DeviceGuard` の `SecurityServicesRunning` = 2）。
+- `Microsoft-Windows-CodeIntegrity/Operational` のイベントログ（2026-10-10〜2026-12-20、1,308 件）:
+  - 2026-10-14 以降、起動のたびに「Microsoft Windows Cross Certificates for Code Integrity Exceptions Policy」と、
+    その「Audit Policy」（評価の期間の監査用と思われる）が有効になっている（イベント 3099）。この間に 26 回起動している。
+  - `keyboard.sys`・`mouse.sys` に関するイベントはない。監査で遮断の対象になったことを示すイベント（3076）も、
+    遮断されたことを示すイベント（3077）も、0 件である。
+  - Interception のドライバは動作している（`sc query keyboard` が RUNNING）。
+- 判断: 新しい方針のポリシーが有効な状態でも、Interception は監査にも遮断にもかかっていない。
+  例外（許可リスト）に入っているか、方針の対象外と考えられる。MVP の方式は変えない。
+- 残る不確かさ: 新しく入れた Windows 11 での導入と、評価の期間が終わって強制へ移った後の挙動は確かめていない。
+  R-14・R-15 の備えは維持する。
+
 ## R-13 技術選定のまとめ
 
 | 項目 | 選定 |

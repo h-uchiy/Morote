@@ -31,7 +31,7 @@ plan.md の「Source Code」のとおり。エンジンは `crates/kasane-core/`
 
 **Purpose**: 開発環境とリポジトリの骨格を作る
 
-- [ ] T001 開発環境を整える: rustup で Rust stable（`x86_64-pc-windows-msvc`）を入れ、Visual Studio 2022 の「C++ によるデスクトップ開発」と Windows SDK を入れて `Include\<版>\um\kbd.h` があることを確かめ、Interception を導入して再起動する（specs/001-nicola-mvp/quickstart.md §1）。確かめた版と場所を docs/handoff.md に記録する
+- [x] T001 開発環境を整える: rustup で Rust stable（`x86_64-pc-windows-msvc`）を入れ、Visual Studio 2022 以降（または Build Tools 2026）の「C++ によるデスクトップ開発」と Windows SDK を入れて `Include\<版>\um\kbd.h` があることを確かめ、Interception を導入して再起動する（specs/001-nicola-mvp/quickstart.md §1）。確かめた版と場所を docs/handoff.md に記録する
 - [ ] T002 ワークスペースを作る: Cargo.toml（members = `crates/kasane-core`、`crates/kasane`、`xtask`、edition 2024、`[workspace.lints]` で clippy の警告を設定）、rust-toolchain.toml（stable）、.gitignore（`target/`、`kbd/generated/`）
 - [ ] T003 [P] エンジンのクレートを作る: crates/kasane-core/Cargo.toml（依存は `serde`、`toml`、`thiserror` だけ。OS に依存するクレートを入れない。原則 II）と crates/kasane-core/src/lib.rs（`key`、`jis`、`layout`、`judge`、`encoding`、`config`、`trace`、`chord`、`injected`、`session` の空のモジュール）
 - [ ] T004 [P] 常駐部のクレートを作る: crates/kasane/Cargo.toml（`kasane-core`、`clap`（derive）、`anyhow`、`notify`、`tracing`、`tracing-subscriber`、`tracing-appender`。`windows-sys` は `[target.'cfg(windows)'.dependencies]`）と crates/kasane/src/main.rs（Windows 以外では「Windows 専用」と表示して終了するだけにし、Linux の CI でもワークスペースがビルドできるようにする）
@@ -56,7 +56,7 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 - [ ] T010 S5: Mk-2 で濁音の入力時に未確定文字列が確定することを再現し、research.md R-03 の候補 1〜3 を spikes/kbd-min/ で試して、確定が起きない方式を選ぶ（T008 に依存）
 - [ ] T011 [P] S6: 32 ビットのアプリで、spikes/kbd-min/ の DLL による入力が 64 ビットのアプリと同じになるかを確かめ、WOW64 用の DLL が要るかを決める（T007 に依存）
 - [ ] T012 [P] S7: spikes/inject/ に計測を加え、`timeBeginPeriod(1)` のもとで `interception_wait_with_timeout` の期限の遅れを 1,000 回以上測り、99 パーセンタイルが 5 ms 以内かを確かめる（Interception だけに依存）
-- [ ] T013 [P] S8: クロス署名のドライバを信頼しない新しい方針のもとで Interception が読み込まれるかを確かめる: `Microsoft-Windows-CodeIntegrity/Operational` のイベントログ、評価の期間か強制か、許可リストに入っているか。可能なら、新しく入れた Windows 11 でも導入を試す（research.md R-06）
+- [x] T013 [P] S8: クロス署名のドライバを信頼しない新しい方針のもとで Interception が読み込まれるかを確かめる: `Microsoft-Windows-CodeIntegrity/Operational` のイベントログ、評価の期間か強制か、許可リストに入っているか。可能なら、新しく入れた Windows 11 でも導入を試す（research.md R-06）
 - [ ] T014 [P] S9: spikes/sendinput/ で、`SendInput` のスキャンコード指定（`KEYEVENTF_SCANCODE`）で送った「仮想修飾キー + 文字キー」が、spikes/kbd-min/ の DLL を通って意図した面の文字になるかを確かめる（将来のキーフック型の前提。MVP の合否には関わらない。research.md R-15）（T007 に依存）
 - [ ] T015 S1〜S9 の結果を specs/001-nicola-mvp/research.md の R-12 に追記し、R-02・R-03・R-04・R-05・R-06・R-07 の「暫定」とリスクを確定する
 - [ ] T016 specs/001-nicola-mvp/contracts/kbd-encoding.md の仮想修飾キーのスキャンコード・VK・修飾ビットと、濁点・半濁点キーの方式を確定値に改める（T015 に依存）

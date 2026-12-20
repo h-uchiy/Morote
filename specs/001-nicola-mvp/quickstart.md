@@ -10,7 +10,7 @@ MVP が動くことを確かめる手順である。自動テストで確かめ�
 | 必要なもの | 用途 |
 |---|---|
 | Rust stable（`rustup`、ターゲット `x86_64-pc-windows-msvc`） | 常駐部・エンジン・xtask |
-| Visual Studio 2022 の「C++ によるデスクトップ開発」と Windows SDK | レイアウト DLL のビルド（`cl.exe`、`kbd.h`） |
+| Visual Studio 2022 以降、または Visual Studio Build Tools 2026 の「C++ によるデスクトップ開発」と Windows SDK | レイアウト DLL のビルド（`cl.exe`、`kbd.h`） |
 | Interception（https://github.com/oblitum/Interception のリリース） | キー入力の横取り。`install-interception.exe /install` を管理者権限で実行し、再起動する |
 
 エンジンの単体テストは Linux でも実行できる（CI と同じ）。

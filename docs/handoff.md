@@ -14,6 +14,17 @@
   tasks.md（T001〜T071）を 2026-12-20 に作成し、`/speckit-analyze` の指摘（YAGNI と拡張点の判断、切替と緊急脱出の重なり、操作に使ったキーの扱いなど）を反映した。**次は T001（開発環境）と spike（T007〜T016）から実装を始める**。
 - Spec Kit のスクリプトは Python 版（`.specify/scripts/python/`）。Windows では `python` で実行できる。
 
+## 開発環境（2026-12-20 に確認、T001）
+
+| 項目 | 版・場所 |
+|---|---|
+| Rust | stable（`x86_64-pc-windows-msvc`）、cargo 1.100.1。`C:\Users\hiroy\.cargo\bin`（ユーザーの PATH に入っている） |
+| IDE | JetBrains RustRover |
+| C/C++ ビルド | Visual Studio Build Tools 2026（`C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools`）、MSVC 14.52.37025 |
+| Windows SDK | 10.0.26100.0。`kbd.h` は `C:\Program Files (x86)\Windows Kits\10\Include\10.0.26100.0\um\kbd.h` |
+| Interception | 導入済み。ドライバ `keyboard.sys`・`mouse.sys` が動作中。インストーラーは `%USERPROFILE%\Downloads\Interception\command line installer\install-interception.exe` |
+| OS | Windows 11 Home 10.0.26300。メモリ整合性（HVCI）は有効 |
+
 ## 確定した主な決定事項
 
 - モードずれ対策は親指の友 Mk-2 方式。常駐部は入力モードを判定せず、英数・かなを問わず同時打鍵を判定して
