@@ -11,12 +11,12 @@ use std::time::Duration;
 use morote_core::config::{Config, DEFAULT_CONFIG_TOML};
 use morote_core::layout::nicola;
 use morote_core::session::Session;
-use morote_core::trace::NoTrace;
 use windows_sys::Win32::System::Console::SetConsoleCtrlHandler;
 
 use crate::backend::{ExitReason, InputBackend, OpenError, RunContext};
 use crate::interception::{InterceptionBackend, default_library_path};
 use crate::layout_install::{RegistryStore, layout_is_loaded, registry_points_to_us};
+use crate::logging::{self, LogTrace};
 use crate::watcher;
 
 /// 終了コード（contracts/cli.md）。
@@ -49,15 +49,20 @@ unsafe extern "system" fn on_console_control(_kind: u32) -> windows_sys::core::B
 }
 
 /// 独自レイアウトが有効か（R-05 の検出）。有効でなければ案内を返す。
+///
+/// レジストリ（導入したか）と、読み込まれているレイアウトの組で判断する。どちらかが食い違うのは、導入・削除の後にまだ再起動していないとき。
 fn check_layout() -> Result<(), String> {
     let registry = registry_points_to_us(&RegistryStore).map_err(|e| e.to_string())?;
-    if layout_is_loaded() {
-        return Ok(());
-    }
-    if registry {
-        Err("独自レイアウトは導入済みですが、まだ読み込まれていません。Windows を再起動してください".into())
-    } else {
-        Err("独自レイアウトが導入されていません。管理者として morote layout install を実行し、Windows を再起動してください".into())
+    layout_guidance(registry, layout_is_loaded())
+}
+
+/// 導入の状態（レジストリ）と読み込みの状態から、案内を決める。
+fn layout_guidance(registered: bool, loaded: bool) -> Result<(), String> {
+    match (registered, loaded) {
+        (true, true) => Ok(()),
+        (true, false) => Err("独自レイアウトは導入済みですが、まだ読み込まれていません。Windows を再起動してください".into()),
+        (false, true) => Err("独自レイアウトは削除済みです。Windows を再起動すると元のレイアウトに戻ります。使い続けるには、管理者として morote layout install を実行し、Windows を再起動してください".into()),
+        (false, false) => Err("独自レイアウトが導入されていません。管理者として morote layout install を実行し、Windows を再起動してください".into()),
     }
 }
 
@@ -88,7 +93,6 @@ fn load_config(path: &std::path::Path) -> Config {
         }
         Err(message) => {
             tracing::warn!("設定ファイルに誤りがあります。既定の設定で動きます: {message}");
-            eprintln!("morote: 設定ファイルに誤りがあります。既定の設定で動きます: {message}");
             Config::default()
         }
     }
@@ -96,7 +100,22 @@ fn load_config(path: &std::path::Path) -> Config {
 
 /// `morote run`。
 pub fn run(config_path: Option<PathBuf>) -> ExitCode {
+    // 戻るときに落として、残りのログを書き出す
+    let logging = logging::init_resident();
     let config_path = config_path.or_else(default_config_path);
+    tracing::info!(
+        version = env!("CARGO_PKG_VERSION"),
+        config = %config_path.as_deref().map_or("（なし）".into(), |p| p.display().to_string()),
+        logs = %logging.dir.as_deref().map_or("（なし）".into(), |p| p.display().to_string()),
+        "起動しました"
+    );
+    let code = start(config_path);
+    tracing::info!(code, "終了しました");
+    ExitCode::from(code)
+}
+
+/// 起動の確認と変換。終了コードを返す。
+fn start(config_path: Option<PathBuf>) -> u8 {
     let config = match &config_path {
         Some(path) => load_config(path),
         None => {
@@ -106,20 +125,20 @@ pub fn run(config_path: Option<PathBuf>) -> ExitCode {
     };
 
     let Some(dll) = default_library_path() else {
-        eprintln!("morote: 実行ファイルの場所が分かりません");
-        return ExitCode::from(exit::UNEXPECTED);
+        tracing::error!("実行ファイルの場所が分かりません");
+        return exit::UNEXPECTED;
     };
     let mut backend = match InterceptionBackend::open(&dll) {
         Ok(b) => b,
         Err(e) => {
             eprintln!("morote: {e}");
             tracing::error!(reason = %kind_of(&e), "入出力の方式を開けません");
-            return ExitCode::from(exit::NO_INTERCEPTION);
+            return exit::NO_INTERCEPTION;
         }
     };
     if let Err(message) = check_layout() {
-        eprintln!("morote: {message}");
-        return ExitCode::from(exit::LAYOUT_NOT_ACTIVE);
+        tracing::error!("{message}");
+        return exit::LAYOUT_NOT_ACTIVE;
     }
 
     // SAFETY: 関数は static で、プロセスの終わりまで有効。
@@ -127,7 +146,7 @@ pub fn run(config_path: Option<PathBuf>) -> ExitCode {
         tracing::warn!("Ctrl+C の処理を設定できませんでした");
     }
 
-    let mut session = Session::new(&config, nicola(), Box::new(NoTrace));
+    let mut session = Session::new(&config, nicola(), Box::new(LogTrace::default()));
     // 設定ファイルの監視（FR-020）。監視できなくても変換は続ける
     let (config_sender, configs) = std::sync::mpsc::channel::<Config>();
     let _watcher = config_path.as_ref().and_then(|path| {
@@ -147,7 +166,6 @@ pub fn run(config_path: Option<PathBuf>) -> ExitCode {
         .collect::<Vec<_>>()
         .join(" + ");
     tracing::info!(backend = backend.name(), "変換を始めます");
-    eprintln!("morote: 変換を始めました。");
     eprintln!("  切替（素通しと変換）: {toggle}");
     eprintln!("  緊急脱出: LeftCtrl + RightCtrl + Esc（このコンソールで Ctrl+C でも終了します）");
     let reason = backend.run(
@@ -160,17 +178,16 @@ pub fn run(config_path: Option<PathBuf>) -> ExitCode {
     FINISHED.store(true, Ordering::SeqCst);
     match reason {
         ExitReason::EmergencyExit => {
-            eprintln!("morote: 緊急脱出のキー操作で終了しました");
-            ExitCode::from(exit::OK)
+            tracing::info!("緊急脱出のキー操作で終わります");
+            exit::OK
         }
         ExitReason::Stopped => {
-            eprintln!("morote: 終了しました");
-            ExitCode::from(exit::OK)
+            tracing::info!("停止の要求で終わります");
+            exit::OK
         }
         ExitReason::Failed(message) => {
-            eprintln!("morote: エラーのため終了しました: {message}");
-            tracing::error!("エラーのため終了しました");
-            ExitCode::from(exit::UNEXPECTED)
+            tracing::error!("回復できないエラーのため終わります: {message}");
+            exit::UNEXPECTED
         }
     }
 }
@@ -181,5 +198,23 @@ fn kind_of(e: &OpenError) -> &'static str {
         OpenError::LibraryNotFound { .. } => "DLL がない",
         OpenError::MissingFunction { .. } => "関数がない",
         OpenError::DriverNotLoaded => "ドライバが読み込まれていない",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    /// 導入・削除の後に再起動していなければ「再起動」を案内する（contracts/cli.md の終了コード 4）。
+    fn layout_guidance_asks_for_restart_when_registry_and_loaded_differ() {
+        assert!(layout_guidance(true, true).is_ok());
+        assert!(layout_guidance(true, false).unwrap_err().contains("再起動"));
+        assert!(layout_guidance(false, true).unwrap_err().contains("再起動"));
+        assert!(
+            layout_guidance(false, false)
+                .unwrap_err()
+                .contains("layout install")
+        );
     }
 }

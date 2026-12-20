@@ -7,6 +7,8 @@ mod interception;
 #[cfg(windows)]
 mod layout_install;
 #[cfg(windows)]
+mod logging;
+#[cfg(windows)]
 mod resident;
 #[cfg(windows)]
 mod watcher;
@@ -19,6 +21,7 @@ mod cli {
     use clap::{Parser, Subcommand};
 
     use crate::layout_install::{self, InstallError};
+    use crate::logging;
     use crate::resident::{self, exit};
 
     /// NICOLA 配列の親指シフトを入力するための常駐部。
@@ -63,16 +66,20 @@ mod cli {
     pub fn main() -> ExitCode {
         // 引数の誤りは clap が終了コード 2 で終える
         let cli = Cli::parse();
-        tracing_subscriber::fmt()
-            .with_writer(std::io::stderr)
-            .with_target(false)
-            .init();
         match cli.command {
             None => resident::run(None),
             Some(Command::Run { config }) => resident::run(config),
-            Some(Command::Layout {
-                action: LayoutAction::Install,
-            }) => match layout_install::install() {
+            Some(Command::Layout { action }) => {
+                logging::init_command();
+                layout(action)
+            }
+        }
+    }
+
+    /// `morote layout ...`。
+    fn layout(action: LayoutAction) -> ExitCode {
+        match action {
+            LayoutAction::Install => match layout_install::install() {
                 Ok(path) => {
                     println!(
                         "導入しました（{}）。Windows を再起動すると有効になります",
@@ -82,9 +89,7 @@ mod cli {
                 }
                 Err(e) => install_error(&e),
             },
-            Some(Command::Layout {
-                action: LayoutAction::Uninstall,
-            }) => match layout_install::uninstall() {
+            LayoutAction::Uninstall => match layout_install::uninstall() {
                 Ok(true) => {
                     println!("削除しました。Windows を再起動すると元のレイアウトに戻ります");
                     ExitCode::from(exit::OK)

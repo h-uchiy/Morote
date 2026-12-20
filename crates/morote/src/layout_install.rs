@@ -185,6 +185,35 @@ pub fn source_dll() -> Result<PathBuf, InstallError> {
     Err(InstallError::DllNotFound(beside))
 }
 
+/// 再起動のときのファイル操作の予約（`PendingFileRenameOperations` の値。元と先の組が並ぶ）から、
+/// `target` を消す予約（先が空の組）を除く。除いたものがなければ `None`。
+///
+/// `layout uninstall` は DLL を消す予約をする。再起動する前に `layout install` したとき、これを残すと、
+/// 再起動で DLL が消えて、レジストリだけが DLL を指す状態になる。
+pub fn cancel_pending_delete(entries: &[String], target: &Path) -> Option<Vec<String>> {
+    let target = target.to_string_lossy();
+    let deletes_target = |from: &str, to: &str| {
+        // 元は「\??\パス」。新しい Windows では先頭に「*1」などの印が付く
+        let from = from.strip_prefix('*').map_or(from, |rest| {
+            rest.trim_start_matches(|c: char| c.is_ascii_digit())
+        });
+        let path = from.strip_prefix(r"\??\").unwrap_or(from);
+        to.is_empty() && path.eq_ignore_ascii_case(&target)
+    };
+    let mut kept = Vec::with_capacity(entries.len());
+    let mut removed = false;
+    let (pairs, rest) = entries.as_chunks::<2>();
+    for [from, to] in pairs {
+        if deletes_target(from, to) {
+            removed = true;
+        } else {
+            kept.extend([from.clone(), to.clone()]);
+        }
+    }
+    kept.extend_from_slice(rest);
+    removed.then_some(kept)
+}
+
 #[cfg(windows)]
 pub use windows_impl::{RegistryStore, install, layout_is_loaded, uninstall};
 
@@ -199,9 +228,9 @@ mod windows_impl {
     };
     use windows_sys::Win32::Storage::FileSystem::{MOVEFILE_DELAY_UNTIL_REBOOT, MoveFileExW};
     use windows_sys::Win32::System::Registry::{
-        HKEY, HKEY_LOCAL_MACHINE, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SZ,
-        REG_VALUE_TYPE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegCloseKey, RegCreateKeyExW,
-        RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
+        HKEY, HKEY_LOCAL_MACHINE, KEY_WRITE, REG_DWORD, REG_MULTI_SZ, REG_OPTION_NON_VOLATILE,
+        REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_DWORD, RRF_RT_REG_MULTI_SZ, RRF_RT_REG_SZ, RegCloseKey,
+        RegCreateKeyExW, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
     };
     use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
@@ -396,6 +425,94 @@ mod windows_impl {
         Ok(())
     }
 
+    /// 再起動のときのファイル操作の予約が入るキーと値。
+    const SESSION_MANAGER: &str = r"SYSTEM\CurrentControlSet\Control\Session Manager";
+    const PENDING: &str = "PendingFileRenameOperations";
+
+    /// 再起動のときのファイル操作の予約を読む。予約がなければ空。
+    fn read_pending() -> Result<Vec<String>, InstallError> {
+        let (k, n) = (wide(SESSION_MANAGER), wide(PENDING));
+        let mut size = 0u32;
+        // SAFETY: 文字列は NUL 終端。データの領域を渡さずに、大きさだけを問い合わせる。
+        let code = unsafe {
+            RegGetValueW(
+                HKEY_LOCAL_MACHINE,
+                k.as_ptr(),
+                n.as_ptr(),
+                RRF_RT_REG_MULTI_SZ,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &mut size,
+            )
+        };
+        if code == ERROR_FILE_NOT_FOUND {
+            return Ok(Vec::new());
+        }
+        check(code, SESSION_MANAGER, PENDING)?;
+        let mut buffer = vec![0u16; (size as usize).div_ceil(2) + 2];
+        let mut size = (buffer.len() * 2) as u32;
+        // SAFETY: buffer は size バイトの書き込み可能な領域。
+        let code = unsafe {
+            RegGetValueW(
+                HKEY_LOCAL_MACHINE,
+                k.as_ptr(),
+                n.as_ptr(),
+                RRF_RT_REG_MULTI_SZ,
+                std::ptr::null_mut(),
+                buffer.as_mut_ptr().cast(),
+                &mut size,
+            )
+        };
+        check(code, SESSION_MANAGER, PENDING)?;
+        buffer.truncate(size as usize / 2);
+        // 各項目は NUL で終わり、最後にもう 1 つ NUL が付く。空の項目（削除の予約の先）もある
+        while buffer.last() == Some(&0) {
+            buffer.pop();
+        }
+        let text = String::from_utf16_lossy(&buffer);
+        let mut entries: Vec<String> = text.split('\0').map(str::to_string).collect();
+        // 末尾の空の項目は、NUL を取り除いたときに消えた分を戻す（組の数を保つ）
+        if entries.len() % 2 == 1 {
+            entries.push(String::new());
+        }
+        Ok(entries)
+    }
+
+    /// 再起動のときのファイル操作の予約を書く。予約がなくなれば値を消す。
+    fn write_pending(entries: &[String]) -> Result<(), InstallError> {
+        if entries.is_empty() {
+            return RegistryStore.delete(SESSION_MANAGER, PENDING);
+        }
+        let mut data: Vec<u16> = Vec::new();
+        for entry in entries {
+            data.extend(entry.encode_utf16());
+            data.push(0);
+        }
+        data.push(0);
+        let (k, n) = (wide(SESSION_MANAGER), wide(PENDING));
+        // SAFETY: data は data.len() 個の UTF-16 で、REG_MULTI_SZ の形（最後に NUL が 2 つ）。
+        let code = unsafe {
+            RegSetKeyValueW(
+                HKEY_LOCAL_MACHINE,
+                k.as_ptr(),
+                n.as_ptr(),
+                REG_MULTI_SZ,
+                data.as_ptr().cast(),
+                (data.len() * 2) as u32,
+            )
+        };
+        check(code, SESSION_MANAGER, PENDING)
+    }
+
+    /// `target` を再起動のときに消す予約があれば取り消す。
+    fn cancel_delete_on_reboot(target: &Path) -> Result<(), InstallError> {
+        let entries = read_pending()?;
+        if let Some(kept) = cancel_pending_delete(&entries, target) {
+            write_pending(&kept)?;
+        }
+        Ok(())
+    }
+
     /// DLL を System32 に置く。使用中で上書きできなければ、今のものの名前を変えて（再起動のときに消す）から置く。
     fn place_dll(source: &Path, target: &Path) -> Result<(), InstallError> {
         let file_error = |path: &Path| {
@@ -429,6 +546,8 @@ mod windows_impl {
         let source = source_dll()?;
         let target = system_dll_path();
         place_dll(&source, &target)?;
+        // 削除した後、再起動する前に導入し直したときは、削除の予約を取り消す
+        cancel_delete_on_reboot(&target)?;
         plan_install(&mut RegistryStore)?;
         Ok(target)
     }
@@ -466,6 +585,44 @@ mod windows_impl {
 mod tests {
     use super::*;
     use std::collections::HashMap;
+
+    fn strings(items: &[&str]) -> Vec<String> {
+        items.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    /// 再起動のときの予約から、DLL を消す予約だけを除く。名前の変更や、ほかのファイルの削除は残す。
+    fn cancel_pending_delete_removes_only_deletes_of_target() {
+        let target = Path::new(r"C:\WINDOWS\system32\kbdmorote.dll");
+        let entries = strings(&[
+            r"*1\??\C:\Windows\System32\kbdmorote.dll",
+            "",
+            r"*1\??\C:\Windows\System32\kbdmorote.dll.old-1",
+            "",
+            r"\??\C:\Windows\System32\kbdmorote.dll",
+            "",
+            r"\??\C:\a.txt",
+            r"!\??\C:\b.txt",
+            r"\??\C:\Windows\System32\kbdmorote.dll",
+            r"!\??\C:\c.dll",
+        ]);
+        assert_eq!(
+            cancel_pending_delete(&entries, target),
+            Some(strings(&[
+                r"*1\??\C:\Windows\System32\kbdmorote.dll.old-1",
+                "",
+                r"\??\C:\a.txt",
+                r"!\??\C:\b.txt",
+                r"\??\C:\Windows\System32\kbdmorote.dll",
+                r"!\??\C:\c.dll",
+            ]))
+        );
+        assert_eq!(
+            cancel_pending_delete(&strings(&[r"\??\C:\a.txt", ""]), target),
+            None
+        );
+        assert_eq!(cancel_pending_delete(&[], target), None);
+    }
 
     /// メモリ上のレジストリ。
     #[derive(Default, Debug)]

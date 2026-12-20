@@ -45,14 +45,21 @@ pub struct Session {
 
 impl Session {
     pub fn new(config: &Config, layout: &Layout, trace: Box<dyn TraceSink>) -> Self {
+        let mut judge = Judge::new(&config.judge_config(), layout, trace);
+        judge.set_trace_enabled(config.log.debug);
         Self {
             state: SessionState::Active,
             chords: ChordDetector::new(&config.toggle.keys),
-            judge: Judge::new(&config.judge_config(), layout, trace),
+            judge,
             encoder: Encoder::new(layout),
             injected: Injected::default(),
             outputs: Vec::with_capacity(16),
         }
+    }
+
+    /// 入出力の方式が作った記録（`TraceEvent::Timing` など）を、判定と同じ記録先に渡す。
+    pub fn trace(&mut self, event: TraceEvent) {
+        self.judge.trace(event);
     }
 
     /// 今の状態。
@@ -127,6 +134,7 @@ impl Session {
             .set_config(&config.judge_config(), &mut self.outputs);
         self.encode(out);
         self.chords.set_toggle(&config.toggle.keys);
+        self.judge.set_trace_enabled(config.log.debug);
         self.record(&out[start..]);
     }
 

@@ -133,6 +133,10 @@ pub enum TraceEvent {
 /// 契約: `record` は呼び出し元をブロックしてはならない（キー処理の経路で呼ばれるため。憲章 原則 V）。
 pub trait TraceSink {
     fn record(&mut self, event: &TraceEvent);
+
+    /// 詳細レベル（設定の `log.debug`）を切り替える。起動時と設定の反映のたびに `Session` が呼ぶ。
+    /// 既定の実装は何もしない（常に記録する）。
+    fn set_enabled(&mut self, _enabled: bool) {}
 }
 
 /// 何もしない実装。詳細レベルが無効のときとテストで使う。

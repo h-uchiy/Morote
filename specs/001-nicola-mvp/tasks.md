@@ -187,14 +187,14 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 
 ### Tests for User Story 5 ⚠️
 
-- [ ] T061 [P] [US5] crates/morote-core/tests/trace_privacy.rs に記録の検査を書く（SC-011）: 記録を集める `TraceSink` を渡し、NICOLA 配列表の全文字キーを単独打鍵・左右の同時打鍵・リピートで打鍵して、記録の `Debug` 文字列に位置コード・キー名・スキャンコード（16 進・10 進）・配列表の文字が 1 件も現れないことと、記録が空でないことを確かめる
+- [x] T061 [P] [US5] crates/morote-core/tests/trace_privacy.rs に記録の検査を書く（SC-011）: 記録を集める `TraceSink` を渡し、NICOLA 配列表の全文字キーを単独打鍵・左右の同時打鍵・リピートで打鍵して、記録の `Debug` 文字列に位置コード・キー名・スキャンコード（16 進・10 進）・配列表の文字が 1 件も現れないことと、記録が空でないことを確かめる
 
 ### Implementation for User Story 5
 
-- [ ] T062 [US5] crates/morote-core/src/judge.rs に状態遷移の記録を加える: data-model.md §5 の遷移表の遷移ごとに data-model.md §10 `TraceEvent.Input`、`Transition`、`Decision`（適用した規則、t1・t2・t3、結果、面）、`Emit`、`RepeatStopped` を `TraceSink` に渡す。キーは `KeyKind` に変換してから入れる。T061 を通す
-- [ ] T063 [US5] crates/morote/src/logging.rs にログを作る: research.md R-10 のとおり、`%LOCALAPPDATA%\Morote\logs\` に日ごとのファイル（7 日分）、`non_blocking` で書き、コンソールから起動したときは標準エラー出力にも出す。`log.debug` が真のときは `TraceEvent` を DEBUG で書く `TraceSink` を、偽のときは `NoTrace` を渡す（data-model.md §7 `Config.log.debug`）。設定の再読み込みで切り替える
-- [ ] T064 [US5] crates/morote/src/resident.rs と crates/morote/src/main.rs に記録と起動時の確認を加える: data-model.md §9 の出来事（起動・終了（版と設定ファイルの場所）、設定の反映、回復不能なエラー）をログに記録し、`Session` が詳細レベルで `TraceEvent.Injected`（送ったまま解放していないキーの数）を記録するようにする（crates/morote-core/src/session.rs）。Interception 版は詳細レベルで `TraceEvent.Timing`（期限からの遅れ、処理時間）を記録する（crates/morote/src/interception.rs）。`interception.dll` がない・コンテキストを作れないときは案内を出して終了コード 3、独自レイアウトが有効でないときは終了コード 4（レジストリは導入済みで読み込まれていなければ「再起動が必要」と案内する）（FR-027、contracts/cli.md）（T063 に依存）
-- [ ] T065 [US5] quickstart.md のシナリオ 12、13、15 を実行し、結果を specs/001-nicola-mvp/checklists/manual-results.md に記録する
+- [x] T062 [US5] crates/morote-core/src/judge.rs に状態遷移の記録を加える: data-model.md §5 の遷移表の遷移ごとに data-model.md §10 `TraceEvent.Input`、`Transition`、`Decision`（適用した規則、t1・t2・t3、結果、面）、`Emit`、`RepeatStopped` を `TraceSink` に渡す。キーは `KeyKind` に変換してから入れる。T061 を通す
+- [x] T063 [US5] crates/morote/src/logging.rs にログを作る: research.md R-10 のとおり、`%LOCALAPPDATA%\Morote\logs\` に日ごとのファイル（7 日分）、`non_blocking` で書き、コンソールから起動したときは標準エラー出力にも出す。`log.debug` が真のときは `TraceEvent` を DEBUG で書く `TraceSink` を、偽のときは `NoTrace` を渡す（data-model.md §7 `Config.log.debug`）。設定の再読み込みで切り替える
+- [x] T064 [US5] crates/morote/src/resident.rs と crates/morote/src/main.rs に記録と起動時の確認を加える: data-model.md §9 の出来事（起動・終了（版と設定ファイルの場所）、設定の反映、回復不能なエラー）をログに記録し、`Session` が詳細レベルで `TraceEvent.Injected`（送ったまま解放していないキーの数）を記録するようにする（crates/morote-core/src/session.rs）。Interception 版は詳細レベルで `TraceEvent.Timing`（期限からの遅れ、処理時間）を記録する（crates/morote/src/interception.rs）。`interception.dll` がない・コンテキストを作れないときは案内を出して終了コード 3、独自レイアウトが有効でないときは終了コード 4（レジストリは導入済みで読み込まれていなければ「再起動が必要」と案内する）（FR-027、contracts/cli.md）（T063 に依存）
+- [x] T065 [US5] quickstart.md のシナリオ 12、13、15 を実行し、結果を specs/001-nicola-mvp/checklists/manual-results.md に記録する
 
 **Checkpoint**: すべてのユーザーストーリーがそろった
 

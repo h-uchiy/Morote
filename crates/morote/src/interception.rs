@@ -15,6 +15,7 @@ use std::time::Instant;
 use morote_core::encoding::RawStroke;
 use morote_core::key::{KeyAction, KeyEvent, PhysicalKey, Timestamp};
 use morote_core::session::{Control, Session, SessionState};
+use morote_core::trace::TraceEvent;
 use windows_sys::Win32::Foundation::{GetLastError, HMODULE};
 use windows_sys::Win32::System::LibraryLoader::{
     GetProcAddress, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
@@ -409,7 +410,8 @@ impl InputBackend for InterceptionBackend {
                 send(last_device, &mut raw, &mut strokes);
                 return ExitReason::Stopped;
             }
-            let woke = ctx.wait(timeout_ms(session.next_deadline(), now()));
+            let deadline = session.next_deadline();
+            let woke = ctx.wait(timeout_ms(deadline, now()));
             // 新しい設定は、起きたときに、判定待ちのキーを確定してから反映する（FR-022、R-09）
             while let Ok(config) = context.configs.try_recv() {
                 guarded(session, &mut raw, |s, raw| {
@@ -426,6 +428,10 @@ impl InputBackend for InterceptionBackend {
                         Control::Continue
                     });
                     send(last_device, &mut raw, &mut strokes);
+                    session.trace(TraceEvent::Timing {
+                        lateness: deadline.map(|d| time.saturating_sub(d)),
+                        processing: now().saturating_sub(time),
+                    });
                 }
                 Some(device) => {
                     let Some(stroke) = ctx.receive(device) else {
@@ -439,6 +445,10 @@ impl InputBackend for InterceptionBackend {
                             let control =
                                 guarded(session, &mut raw, |s, raw| s.on_input(event, raw));
                             send(last_device, &mut raw, &mut strokes);
+                            session.trace(TraceEvent::Timing {
+                                lateness: None,
+                                processing: now().saturating_sub(time),
+                            });
                             if control == Control::Exit {
                                 tracing::info!("緊急脱出のキー操作を受けました。終了します");
                                 return ExitReason::EmergencyExit;

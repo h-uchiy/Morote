@@ -38,6 +38,9 @@ impl Judge {
 /// 判定の状態遷移の記録を受け取る。実装は常駐部が用意する（DEBUG ログへの書き出し、または何もしない）。
 pub trait TraceSink {
     fn record(&mut self, event: &TraceEvent);
+
+    /// 詳細レベル（設定の `log.debug`）を切り替える。`Session` が起動時と設定の反映のたびに呼ぶ。既定の実装は何もしない。
+    fn set_enabled(&mut self, _enabled: bool) {}
 }
 
 /// 何もしない実装。詳細レベルが無効のときとテストで使う。
@@ -89,6 +92,9 @@ impl Session {
 
     /// 今の状態（入出力の方式がログに出すため）。
     pub fn state(&self) -> SessionState;
+
+    /// 入出力の方式が作った記録（`TraceEvent::Timing`）を、判定と同じ記録先に渡す。
+    pub fn trace(&mut self, event: TraceEvent);
 }
 
 pub enum Control { Continue, Exit }

@@ -366,3 +366,26 @@ fn apply_config_changes_toggle_keys() {
     step(&mut s, "F11", KeyAction::Press, 4);
     assert_eq!(s.state(), SessionState::Bypassed);
 }
+
+/// 詳細レベルの切替を集める `TraceSink`。
+#[derive(Clone, Default)]
+struct EnabledLog(std::sync::Arc<std::sync::Mutex<Vec<bool>>>);
+
+impl morote_core::trace::TraceSink for EnabledLog {
+    fn record(&mut self, _event: &morote_core::trace::TraceEvent) {}
+
+    fn set_enabled(&mut self, enabled: bool) {
+        self.0.lock().unwrap().push(enabled);
+    }
+}
+
+#[test]
+/// 起動時と設定の反映のたびに、`log.debug` を記録先に伝える（T063）。
+fn log_debug_is_passed_to_trace_sink() {
+    let sink = EnabledLog::default();
+    let mut s = Session::new(&Config::default(), nicola(), Box::new(sink.clone()));
+    let mut config = Config::default();
+    config.log.debug = true;
+    s.apply_config(&config, &mut Vec::new());
+    assert_eq!(*sink.0.lock().unwrap(), [false, true]);
+}

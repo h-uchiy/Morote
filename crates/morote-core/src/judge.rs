@@ -686,6 +686,11 @@ impl Judge {
         self.trace.record(&event);
     }
 
+    /// 記録の詳細レベル（設定の `log.debug`）を記録先に伝える。
+    pub fn set_trace_enabled(&mut self, enabled: bool) {
+        self.trace.set_enabled(enabled);
+    }
+
     /// 判定の外で作った記録（`Session` の `Injected` など）を、判定と同じ記録先に渡す。
     pub fn trace(&mut self, event: TraceEvent) {
         self.record(event);
