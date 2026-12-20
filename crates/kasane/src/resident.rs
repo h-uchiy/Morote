@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use kasane_core::config::Config;
+use kasane_core::config::{Config, DEFAULT_CONFIG_TOML};
 use kasane_core::layout::nicola;
 use kasane_core::session::Session;
 use kasane_core::trace::NoTrace;
@@ -17,6 +17,7 @@ use windows_sys::Win32::System::Console::SetConsoleCtrlHandler;
 use crate::backend::{ExitReason, InputBackend, OpenError, RunContext};
 use crate::interception::{InterceptionBackend, default_library_path};
 use crate::layout_install::{RegistryStore, layout_is_loaded, registry_points_to_us};
+use crate::watcher;
 
 /// 終了コード（contracts/cli.md）。
 pub mod exit {
@@ -60,13 +61,49 @@ fn check_layout() -> Result<(), String> {
     }
 }
 
+/// 既定の設定ファイルの場所（`%APPDATA%\Kasane\config.toml`。contracts/config-file.md の「所在」）。
+fn default_config_path() -> Option<PathBuf> {
+    let appdata = std::env::var_os("APPDATA")?;
+    Some(PathBuf::from(appdata).join("Kasane").join("config.toml"))
+}
+
+/// 起動時に設定を読む。ファイルがなければフォルダと既定のファイルを作る（FR-019）。
+/// 誤りがあれば、既定の設定で動く（FR-021）。
+fn load_config(path: &std::path::Path) -> Config {
+    if !path.exists() {
+        let created = path
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| std::fs::write(path, DEFAULT_CONFIG_TOML));
+        match created {
+            Ok(()) => tracing::info!(path = %path.display(), "既定の設定ファイルを作りました"),
+            Err(e) => tracing::warn!(path = %path.display(), "既定の設定ファイルを作れません: {e}"),
+        }
+        return Config::default();
+    }
+    match watcher::load(path) {
+        Ok(config) => {
+            tracing::info!(path = %path.display(), "設定ファイルを読みました");
+            config
+        }
+        Err(message) => {
+            tracing::warn!("設定ファイルに誤りがあります。既定の設定で動きます: {message}");
+            eprintln!("kasane: 設定ファイルに誤りがあります。既定の設定で動きます: {message}");
+            Config::default()
+        }
+    }
+}
+
 /// `kasane run`。
 pub fn run(config_path: Option<PathBuf>) -> ExitCode {
-    if config_path.is_some() {
-        // 設定ファイルの解析（tasks.md T056）ができるまでは、既定の設定で動く
-        tracing::warn!("設定ファイルはまだ読み込めません。既定の設定で動きます");
-    }
-    let config = Config::default();
+    let config_path = config_path.or_else(default_config_path);
+    let config = match &config_path {
+        Some(path) => load_config(path),
+        None => {
+            tracing::warn!("設定ファイルの場所（%APPDATA%）が分かりません。既定の設定で動きます");
+            Config::default()
+        }
+    };
 
     let Some(dll) = default_library_path() else {
         eprintln!("kasane: 実行ファイルの場所が分かりません");
@@ -91,8 +128,17 @@ pub fn run(config_path: Option<PathBuf>) -> ExitCode {
     }
 
     let mut session = Session::new(&config, nicola(), Box::new(NoTrace));
-    // 設定の切替（tasks.md T057）ができるまでは、送り手のないチャネルを渡す
-    let (_config_sender, configs) = std::sync::mpsc::channel::<Config>();
+    // 設定ファイルの監視（FR-020）。監視できなくても変換は続ける
+    let (config_sender, configs) = std::sync::mpsc::channel::<Config>();
+    let _watcher = config_path.as_ref().and_then(|path| {
+        watcher::watch(path.clone(), config.clone(), config_sender)
+            .inspect_err(|e| {
+                tracing::warn!(
+                    "設定ファイルを監視できません。変更は再起動するまで反映されません: {e}"
+                )
+            })
+            .ok()
+    });
     let toggle = config
         .toggle
         .keys

@@ -167,6 +167,16 @@ impl Judge {
         self.decide_pending(Rule::Forced, out);
     }
 
+    /// 新しい設定に切り替える（FR-022）。判定待ちのキーを先に確定し、その出力を `out` に追加する。
+    /// 押下中のキー（確定済み）の状態は保つので、切り替える前に押したキーの解放も対になる。
+    pub fn set_config(&mut self, config: &JudgeConfig, out: &mut Vec<Output>) {
+        self.flush(out);
+        self.time_us = config.time_us;
+        self.factor_milli = (config.sequential_factor * 1000.0).round() as u64;
+        self.left_thumb = config.left_thumb;
+        self.right_thumb = config.right_thumb;
+    }
+
     /// 判定待ちと押下中のキーの状態をすべて捨てる。`flush` と、送ったキーの一括解放の後に呼ぶ
     /// （素通しに移るとき。素通しの間のキーイベントは判定を通らないので、古い状態を残さない）。
     pub fn reset(&mut self) {

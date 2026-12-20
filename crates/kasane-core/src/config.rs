@@ -1,7 +1,15 @@
 //! 設定（data-model.md §7、contracts/config-file.md）。
 //!
-//! この段階では型と既定値だけを持つ。設定ファイルの解析と検証（`parse_config`）は tasks.md T056 で作る。
+//! 設定の型と既定値、設定ファイルの解析と検証（`parse_config`、tasks.md T056）。
+//! ファイルの読み込みは呼び出し側が行う（憲章 原則 II）。
 
+use std::fmt;
+use std::ops::Range;
+
+use serde::Deserialize;
+use toml::Spanned;
+
+use crate::chord::EMERGENCY_KEYS;
 use crate::key::PhysicalKey;
 
 /// 設定ファイルの形式の版（data-model.md §7 `Config.version`）。
@@ -127,6 +135,208 @@ impl Default for Config {
 impl Default for JudgeConfig {
     fn default() -> Self {
         Config::default().judge_config()
+    }
+}
+
+/// 設定ファイルの誤り（FR-021）。行番号・列番号（1 から数える）と、利用者向けの日本語の説明を持つ。
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct ConfigError {
+    pub line: usize,
+    pub column: usize,
+    pub message: String,
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} 行 {} 列: {}", self.line, self.column, self.message)
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawConfig {
+    version: Option<Spanned<i64>>,
+    judge: Option<RawJudge>,
+    thumb: Option<RawThumb>,
+    toggle: Option<RawToggle>,
+    log: Option<RawLog>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawJudge {
+    time_ms: Option<Spanned<i64>>,
+    sequential_factor: Option<Spanned<f64>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawThumb {
+    left: Option<Spanned<String>>,
+    right: Option<Spanned<String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawToggle {
+    keys: Option<Spanned<Vec<Spanned<String>>>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawLog {
+    debug: Option<bool>,
+}
+
+/// 設定ファイルの文字列を解析・検証する（contracts/config-file.md の「規則」、data-model.md §7）。
+/// 誤りがあれば、最初の誤りを返す（設定全体を採用しない）。
+pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
+    let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
+    let at = |span: Range<usize>, message: String| error_at(text, span.start, message);
+    let raw: RawConfig = toml::from_str(text).map_err(|e| {
+        let start = e.span().map_or(0, |s| s.start);
+        error_at(
+            text,
+            start,
+            format!(
+                "設定ファイルの書き方に誤りがあります（{}）",
+                e.message().trim()
+            ),
+        )
+    })?;
+    let mut config = Config::default();
+
+    let Some(version) = raw.version else {
+        return Err(at(
+            0..0,
+            "version がありません。先頭に version = 1 と書いてください".into(),
+        ));
+    };
+    if *version.get_ref() != i64::from(CONFIG_VERSION) {
+        return Err(at(
+            version.span(),
+            format!("知らない版です（version = {CONFIG_VERSION} にしてください）"),
+        ));
+    }
+
+    if let Some(judge) = raw.judge {
+        if let Some(time) = judge.time_ms {
+            let value = *time.get_ref();
+            if !(50..=200).contains(&value) {
+                return Err(at(
+                    time.span(),
+                    "judge.time_ms は 50〜200 にしてください".into(),
+                ));
+            }
+            config.judge.time_ms = value as u32;
+        }
+        if let Some(factor) = judge.sequential_factor {
+            let value = *factor.get_ref();
+            if !(1.0..=10.0).contains(&value) {
+                return Err(at(
+                    factor.span(),
+                    "judge.sequential_factor は 1.0〜10.0 にしてください".into(),
+                ));
+            }
+            config.judge.sequential_factor = value;
+        }
+    }
+
+    if let Some(thumb) = raw.thumb {
+        let mut right_span = None;
+        for (field, slot, name) in [
+            (thumb.left, &mut config.thumb.left, "thumb.left"),
+            (thumb.right, &mut config.thumb.right, "thumb.right"),
+        ] {
+            let Some(field) = field else { continue };
+            let key = physical_key(text, &field)?;
+            if key.is_char_key() {
+                return Err(at(
+                    field.span(),
+                    format!("{name} に文字キーは使えません（「{}」）", field.get_ref()),
+                ));
+            }
+            if name == "thumb.right" {
+                right_span = Some(field.span());
+            }
+            *slot = key;
+        }
+        if config.thumb.left == config.thumb.right {
+            return Err(at(
+                right_span.unwrap_or(0..0),
+                "thumb.left と thumb.right は別のキーにしてください".into(),
+            ));
+        }
+    }
+
+    if let Some(toggle) = raw.toggle
+        && let Some(keys) = toggle.keys
+    {
+        let span = keys.span();
+        let names = keys.into_inner();
+        if !(2..=4).contains(&names.len()) {
+            return Err(at(
+                span,
+                "toggle.keys には 2〜4 個のキーを書いてください".into(),
+            ));
+        }
+        let mut parsed = Vec::with_capacity(names.len());
+        for name in &names {
+            let key = physical_key(text, name)?;
+            if parsed.contains(&key) {
+                return Err(at(
+                    name.span(),
+                    format!(
+                        "toggle.keys に同じキーが 2 回あります（「{}」）",
+                        name.get_ref()
+                    ),
+                ));
+            }
+            parsed.push(key);
+        }
+        let all_emergency = EMERGENCY_KEYS.iter().all(|k| parsed.contains(k));
+        let only_emergency = parsed.iter().all(|k| EMERGENCY_KEYS.contains(k));
+        if all_emergency || only_emergency {
+            return Err(at(
+                span,
+                "toggle.keys が緊急脱出のキー操作（LeftCtrl + RightCtrl + Esc）と重なっています。\
+                 緊急脱出のキーをすべて含めることも、その一部だけにすることもできません"
+                    .into(),
+            ));
+        }
+        config.toggle.keys = parsed;
+    }
+
+    if let Some(log) = raw.log
+        && let Some(debug) = log.debug
+    {
+        config.log.debug = debug;
+    }
+    Ok(config)
+}
+
+fn physical_key(text: &str, name: &Spanned<String>) -> Result<PhysicalKey, ConfigError> {
+    PhysicalKey::from_name(name.get_ref()).ok_or_else(|| {
+        error_at(
+            text,
+            name.span().start,
+            format!("物理キー名「{}」は知らない名前です", name.get_ref()),
+        )
+    })
+}
+
+/// バイト位置から行番号・列番号（どちらも 1 から。列は文字で数える）を求める。
+fn error_at(text: &str, offset: usize, message: String) -> ConfigError {
+    let offset = offset.min(text.len());
+    let before = &text[..text.floor_char_boundary(offset)];
+    let line = before.matches('\n').count() + 1;
+    let column = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
+    ConfigError {
+        line,
+        column,
+        message,
     }
 }
 

@@ -8,6 +8,8 @@ mod interception;
 mod layout_install;
 #[cfg(windows)]
 mod resident;
+#[cfg(windows)]
+mod watcher;
 
 #[cfg(windows)]
 mod cli {

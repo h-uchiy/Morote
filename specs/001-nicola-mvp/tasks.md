@@ -149,8 +149,8 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 
 - [x] T051 [US3] T049 が失敗した場合に kbd/kbdkasane.c の `aModification` か xtask/src/gen_kbd.rs を直して T049 を通す。通っていれば、確認したことを specs/001-nicola-mvp/checklists/manual-results.md に記録する
 
-- [ ] T052 [US3] SC-008 の手動検証: メモ帳・Edge・Word・Teams・Windows Terminal・エクスプローラーで、入力モードの切替（キー操作、マウス操作）とウィンドウ切替を各 100 回行い、直後の打鍵のモードずれが 0 件であることを確かめて specs/001-nicola-mvp/checklists/manual-results.md に記録する Teams は開発機に入っていないので、MVP の完成後に Teams のある PC で確かめる。T008 で後に回した S4 の Teams の分（Mk-2 で起きた「不審な挙動」が起きないか）も、ここで確かめる
-- [ ] T053 [US3] SC-010 の手動検証: 同じ 6 アプリで、NICOLA 配列表の全濁音・半濁音を含む文を入力し、未確定文字列の途中の確定と意図しない文字が 0 件であることを確かめて specs/001-nicola-mvp/checklists/manual-results.md に記録する。濁音で未確定文字列が確定する現象が起きるアプリ（開発機にはない）のある PC で行い、暫定の R-03 の候補 1 で確定が起きたら、候補 2・3 を試して方式を見直す（T010 から移した。2026-12-20）
+- [ ] T052 [US3] SC-008 の手動検証: メモ帳・Edge・Word・Teams・Windows Terminal・エクスプローラーで、入力モードの切替（キー操作、マウス操作）とウィンドウ切替を各 100 回行い、直後の打鍵のモードずれが 0 件であることを確かめて specs/001-nicola-mvp/checklists/manual-results.md に記録する Teams は開発機に入っていないので、MVP の完成後に Teams のある PC で確かめる。T008 で後に回した S4 の Teams の分（Mk-2 で起きた「不審な挙動」が起きないか）も、ここで確かめる。2026-12-21: 開発機では行わず、別の PC で行うまで後に回す
+- [ ] T053 [US3] SC-010 の手動検証: 同じ 6 アプリで、NICOLA 配列表の全濁音・半濁音を含む文を入力し、未確定文字列の途中の確定と意図しない文字が 0 件であることを確かめて specs/001-nicola-mvp/checklists/manual-results.md に記録する。濁音で未確定文字列が確定する現象が起きるアプリ（開発機にはない）のある PC で行い、暫定の R-03 の候補 1 で確定が起きたら、候補 2・3 を試して方式を見直す（T010 から移した。2026-12-20）。2026-12-21: 開発機では行わず、別の PC で行うまで後に回す
 
 **Checkpoint**: P1 のストーリーがすべてそろった（MVP の中核）
 
@@ -164,15 +164,15 @@ S8 が不合格でも MVP の方式は変えないが、research.md R-15 の選�
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T054 [P] [US4] crates/kasane-core/tests/config.rs に設定の解析のテストを書く: `DEFAULT_CONFIG_TOML` が既定値になること、各項目の検証の境界（data-model.md §7 `Config.version`、`Config.judge.time_ms`、`Config.judge.sequential_factor`、`Config.thumb.left`、`Config.thumb.right`、`Config.toggle.keys`、`Config.log.debug`。`Config.toggle.keys` は緊急脱出のキーをすべて含む設定と、緊急脱出のキーの一部だけの設定がどちらも誤りになること）、項目の省略は既定値になること、知らない表・項目は誤りになること、物理キー名の誤り、BOM の有無、誤りに行番号・列番号と日本語の説明が付くこと（contracts/config-file.md の「規則」、FR-021）
-- [ ] T055 [P] [US4] crates/kasane-core/tests/session.rs に設定の切替のテストを加える: 判定待ちのキーがあるときに `apply_config` すると、先に確定してから新しい判定時間・親指キーで判定すること、新しい切替のキー操作が効くこと（FR-022）
+- [x] T054 [P] [US4] crates/kasane-core/tests/config.rs に設定の解析のテストを書く: `DEFAULT_CONFIG_TOML` が既定値になること、各項目の検証の境界（data-model.md §7 `Config.version`、`Config.judge.time_ms`、`Config.judge.sequential_factor`、`Config.thumb.left`、`Config.thumb.right`、`Config.toggle.keys`、`Config.log.debug`。`Config.toggle.keys` は緊急脱出のキーをすべて含む設定と、緊急脱出のキーの一部だけの設定がどちらも誤りになること）、項目の省略は既定値になること、知らない表・項目は誤りになること、物理キー名の誤り、BOM の有無、誤りに行番号・列番号と日本語の説明が付くこと（contracts/config-file.md の「規則」、FR-021）
+- [x] T055 [P] [US4] crates/kasane-core/tests/session.rs に設定の切替のテストを加える: 判定待ちのキーがあるときに `apply_config` すると、先に確定してから新しい判定時間・親指キーで判定すること、新しい切替のキー操作が効くこと（FR-022）
 
 ### Implementation for User Story 4
 
-- [ ] T056 [US4] crates/kasane-core/src/config.rs に `parse_config` と `ConfigError` を作り、T054 を通す（contracts/engine-api.md）
-- [ ] T057 [US4] crates/kasane-core/src/judge.rs と crates/kasane-core/src/session.rs に設定の切替を作る: `Judge` は `flush` してから新しい `JudgeConfig`（data-model.md §5 `Judge.config`）にし、`Session::apply_config` はキー操作の検出にも新しい設定を渡す。T055 を通す
-- [ ] T058 [US4] crates/kasane/src/watcher.rs に設定ファイルの監視を作る: research.md R-09 のとおり、`notify` でフォルダを監視し、通知が 100 ms 来なくなってから読み、解析できなければ 200 ms 後に読み直し、有効な設定だけをチャネルで送る。誤りは WARN で行番号と内容をログに記録する
-- [ ] T059 [US4] crates/kasane/src/resident.rs と crates/kasane/src/main.rs で設定を使う: 起動時に `%APPDATA%\Kasane\config.toml`（`--config` で変更可）を読み、なければフォルダと既定のファイルを作る（FR-019）。起動時に誤りがあれば既定値で動く。動作中は、入出力の方式がチャネルの新しい設定を次に起きたときに `Session::apply_config` で反映する（T056〜T058 に依存）
+- [x] T056 [US4] crates/kasane-core/src/config.rs に `parse_config` と `ConfigError` を作り、T054 を通す（contracts/engine-api.md）
+- [x] T057 [US4] crates/kasane-core/src/judge.rs と crates/kasane-core/src/session.rs に設定の切替を作る: `Judge` は `flush` してから新しい `JudgeConfig`（data-model.md §5 `Judge.config`）にし、`Session::apply_config` はキー操作の検出にも新しい設定を渡す。T055 を通す
+- [x] T058 [US4] crates/kasane/src/watcher.rs に設定ファイルの監視を作る: research.md R-09 のとおり、`notify` でフォルダを監視し、通知が 100 ms 来なくなってから読み、解析できなければ 200 ms 後に読み直し、有効な設定だけをチャネルで送る。誤りは WARN で行番号と内容をログに記録する
+- [x] T059 [US4] crates/kasane/src/resident.rs と crates/kasane/src/main.rs で設定を使う: 起動時に `%APPDATA%\Kasane\config.toml`（`--config` で変更可）を読み、なければフォルダと既定のファイルを作る（FR-019）。起動時に誤りがあれば既定値で動く。動作中は、入出力の方式がチャネルの新しい設定を次に起きたときに `Session::apply_config` で反映する（T056〜T058 に依存）。2026-12-21: 新しい設定は、ループが起きたとき（ストロークの受信か期限）に反映する。内容が直前と同じなら送らない
 - [ ] T060 [US4] quickstart.md のシナリオ 7、8 を実行し、保存から反映までが 1 秒以内であること（SC-003）を specs/001-nicola-mvp/checklists/manual-results.md に記録する
 
 **Checkpoint**: 判定時間と親指キーを利用者が調整できる

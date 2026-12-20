@@ -409,7 +409,16 @@ impl InputBackend for InterceptionBackend {
                 send(last_device, &mut raw, &mut strokes);
                 return ExitReason::Stopped;
             }
-            match ctx.wait(timeout_ms(session.next_deadline(), now())) {
+            let woke = ctx.wait(timeout_ms(session.next_deadline(), now()));
+            // 新しい設定は、起きたときに、判定待ちのキーを確定してから反映する（FR-022、R-09）
+            while let Ok(config) = context.configs.try_recv() {
+                guarded(session, &mut raw, |s, raw| {
+                    s.apply_config(&config, raw);
+                    Control::Continue
+                });
+                send(last_device, &mut raw, &mut strokes);
+            }
+            match woke {
                 None => {
                     let time = now();
                     guarded(session, &mut raw, |s, raw| {

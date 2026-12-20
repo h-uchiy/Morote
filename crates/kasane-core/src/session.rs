@@ -118,6 +118,18 @@ impl Session {
         }
     }
 
+    /// 新しい設定に切り替える（FR-022）。判定待ちのキーを先に確定して、そのストロークを `out` に追加する。
+    /// 切替のキー操作も新しい設定にする。押下中のキーの状態は保つ。
+    pub fn apply_config(&mut self, config: &Config, out: &mut Vec<RawStroke>) {
+        let start = out.len();
+        self.outputs.clear();
+        self.judge
+            .set_config(&config.judge_config(), &mut self.outputs);
+        self.encode(out);
+        self.chords.set_toggle(&config.toggle.keys);
+        self.record(&out[start..]);
+    }
+
     /// 回復不能なエラーや、終了の要求（Ctrl+C など）のときに呼ぶ（FR-025）。
     /// 送ったまま解放していないキーの解放をすべて `out` に追加し、以後は素通しにする（`Failsafe`）。
     /// 判定待ちのキーは確定しない。

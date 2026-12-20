@@ -297,3 +297,72 @@ fn release_all_enters_failsafe() {
     let (control, _) = step(&mut s, "Esc", KeyAction::Press, 23);
     assert_eq!(control, Control::Exit);
 }
+
+#[test]
+/// 設定の切替: 判定待ちのキーを先に確定してから、新しい判定時間・親指キーで判定する（FR-022。T055）。
+fn apply_config_flushes_pending_then_uses_new_settings() {
+    let mut s = session();
+    assert!(
+        input(&mut s, "C01", KeyAction::Press, 0).is_empty(),
+        "判定待ち"
+    );
+    let mut config = Config::default();
+    config.judge.time_ms = 100;
+    config.thumb.left = key("Space");
+    let mut out = Vec::new();
+    s.apply_config(&config, &mut out);
+    assert_eq!(
+        out,
+        [RawStroke::press(key("C01"))],
+        "判定待ちは単独打鍵として確定する"
+    );
+    assert_eq!(s.next_deadline(), None);
+    assert_eq!(
+        input(&mut s, "C01", KeyAction::Release, 10),
+        [RawStroke::release(key("C01"))]
+    );
+    // 新しい判定時間（100 ms）
+    assert!(input(&mut s, "C06", KeyAction::Press, 200).is_empty());
+    assert_eq!(s.next_deadline(), Some(300 * MS));
+    let mut out = Vec::new();
+    s.on_timer(300 * MS, &mut out);
+    input(&mut s, "C06", KeyAction::Release, 310);
+    // 新しい左親指キー（Space）: Space + C01 =「を」（左シフト面）
+    assert!(input(&mut s, "Space", KeyAction::Press, 400).is_empty());
+    assert!(input(&mut s, "C01", KeyAction::Press, 420).is_empty());
+    let mut out = Vec::new();
+    s.on_timer(440 * MS, &mut out);
+    let l = kasane_core::encoding::LEFT_FACE_MODIFIER.key();
+    assert_eq!(
+        out,
+        [
+            RawStroke::press(l),
+            RawStroke::press(key("C01")),
+            RawStroke::release(l)
+        ]
+    );
+    // もとの左親指キー（無変換）は、もう親指キーではないのでそのまま届く
+    input(&mut s, "C01", KeyAction::Release, 450);
+    input(&mut s, "Space", KeyAction::Release, 460);
+    assert_eq!(
+        input(&mut s, "Muhenkan", KeyAction::Press, 500),
+        [RawStroke::press(key("Muhenkan"))]
+    );
+}
+
+#[test]
+/// 設定の切替で、新しい切替のキー操作が効き、もとの操作は効かなくなる（T055）。
+fn apply_config_changes_toggle_keys() {
+    let mut s = session();
+    let mut config = Config::default();
+    config.toggle.keys = vec![key("LeftCtrl"), key("RightCtrl"), key("F11")];
+    s.apply_config(&config, &mut Vec::new());
+    input(&mut s, "LeftCtrl", KeyAction::Press, 0);
+    input(&mut s, "RightCtrl", KeyAction::Press, 1);
+    let (_, out) = step(&mut s, "F12", KeyAction::Press, 2);
+    assert_eq!(out, [RawStroke::press(key("F12"))], "もとの操作は効かない");
+    assert_eq!(s.state(), SessionState::Active);
+    input(&mut s, "F12", KeyAction::Release, 3);
+    step(&mut s, "F11", KeyAction::Press, 4);
+    assert_eq!(s.state(), SessionState::Bypassed);
+}
