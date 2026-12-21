@@ -12,7 +12,12 @@
   US1〜US5 と Polish の文書・ライセンス（T066〜T068）まで実装した。T016 まで値を確定し、T015 は済んだ分を research.md R-12 に追記した。
   **残りは実機での確認**: T069〜T071、spike の T009・T011、別の PC での T052・T053 など。一覧は
   `specs/001-nicola-mvp/checklists/manual-results.md` の「未実施の確認」にある。
-- 配布: GitHub の Releases に v0.1.0-alpha.1 の下書き（非公開）がある。タグを push するとリリース用のワークフローが下書きを作る（docs/versioning.md）。
+- 002 の仕様: `specs/002-tray-resident/`（通知領域のアイコンで常駐する `morotew.exe`。CLI の `morote.exe` は残す）。
+  Spec Kit の進捗（2026-12-21）: specify → plan → tasks → analyze → implement。US1〜US5 と Polish の文書まで実装した。
+  `crates/morote` はライブラリ（`src/lib.rs`）と 2 つの実行ファイル（`src/main.rs` が `morote.exe`、`src/bin/morotew.rs` が `morotew.exe`）。
+  **残りは実機での確認**: T018、T022、T025、T026、T028、T029（quickstart.md のシナリオ 1〜22）。
+- 配布: GitHub の Releases に v0.1.0-alpha.1 をプレリリースとして公開した（`morotew.exe` は入っていない）。
+  タグを push するとリリース用のワークフローが下書きを作る（docs/versioning.md）。
 - Spec Kit のスクリプトは Python 版（`.specify/scripts/python/`）。Windows では `python` で実行できる。
 
 ## 開発環境（2026-12-20 に確認、T001）

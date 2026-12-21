@@ -123,7 +123,7 @@ plan.md の「Source Code」のとおり。エンジンは `crates/morote-core/`
 
 **Independent Test**: quickstart.md のシナリオ 18
 
-- [ ] T027 [P] [US5] docs/install.md に、アイコン版の使い方（起動、アイコンの見方、メニュー、通知）を書き、「ログオン時に自動で起動する」の手順を `morotew.exe` を使う形に改める（FR-025）。README.md の「使い方の概要」も直す
+- [x] T027 [P] [US5] docs/install.md に、アイコン版の使い方（起動、アイコンの見方、メニュー、通知）を書き、「ログオン時に自動で起動する」の手順を `morotew.exe` を使う形に改める（FR-025）。README.md の「使い方の概要」も直す
 - [ ] T028 [US5] quickstart.md のシナリオ 18 を実行し、specs/002-tray-resident/checklists/manual-results.md に記録する（T027 に依存）
 
 **Checkpoint**: 常駐を手で起動しなくてよい
@@ -133,7 +133,7 @@ plan.md の「Source Code」のとおり。エンジンは `crates/morote-core/`
 ## Phase 8: Polish & Cross-Cutting Concerns
 
 - [ ] T029 quickstart.md のシナリオ 16（アイドル時の CPU 使用率、SC-008）と 19（001 の CLI のシナリオ、SC-007）を実行し、specs/002-tray-resident/checklists/manual-results.md に記録する
-- [ ] T030 docs/handoff.md の「現在の状態」を更新し、`cargo xtask notices` で THIRD-PARTY-NOTICES.md が変わらないこと（新しいクレートを足していないこと）を確かめる
+- [x] T030 docs/handoff.md の「現在の状態」を更新し、`cargo xtask notices` で THIRD-PARTY-NOTICES.md が変わらないこと（新しいクレートを足していないこと）を確かめる
 
 ---
 
