@@ -97,7 +97,7 @@ plan.md の「Source Code」のとおり。エンジンは `crates/morote-core/`
 
 - [x] T023 [US3] crates/morote/src/watcher.rs に、設定の誤りを呼び出し側に知らせる口（誤りの文字列を受け取る関数）を足し、テスト（`sends_valid_configs_only` の隣）で、誤りのときだけ呼ばれることを確かめる。CLI 版は今までどおりログに書くだけにする
 - [x] T024 [US3] crates/morote/src/tray/mod.rs に、設定の誤りの通知（data-model.md §6）を作る。通知の文に打鍵の内容を含めない（FR-018）。監視のスレッドからは `PostMessageW` で画面のスレッドに渡す（research.md R-03）（T023 に依存）
-- [ ] T025 [US3] quickstart.md のシナリオ 7、13 と、独自レイアウトが有効でないときの起動（001 の quickstart のシナリオ 13 と同じ手順を `morotew.exe` で）を実行し、specs/002-tray-resident/checklists/manual-results.md に記録する
+- [x] T025 [US3] quickstart.md のシナリオ 7、13 と、独自レイアウトが有効でないときの起動（001 の quickstart のシナリオ 13 と同じ手順を `morotew.exe` で）を実行し、specs/002-tray-resident/checklists/manual-results.md に記録する
 
 **Checkpoint**: コンソールがなくても、起動の失敗と設定の誤りに気づける
 
@@ -124,7 +124,7 @@ plan.md の「Source Code」のとおり。エンジンは `crates/morote-core/`
 **Independent Test**: quickstart.md のシナリオ 18
 
 - [x] T027 [P] [US5] docs/install.md に、アイコン版の使い方（起動、アイコンの見方、メニュー、通知）を書き、「ログオン時に自動で起動する」の手順を `morotew.exe` を使う形に改める（FR-025）。README.md の「使い方の概要」も直す
-- [ ] T028 [US5] quickstart.md のシナリオ 18 を実行し、specs/002-tray-resident/checklists/manual-results.md に記録する（T027 に依存）
+- [x] T028 [US5] quickstart.md のシナリオ 18 を実行し、specs/002-tray-resident/checklists/manual-results.md に記録する（T027 に依存）
 
 **Checkpoint**: 常駐を手で起動しなくてよい
 
