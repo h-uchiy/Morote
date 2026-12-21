@@ -42,6 +42,12 @@ jobs:
       - run: cargo test --workspace
       - run: cargo build --release -p morote
 
+      # zip の時刻（DOS 形式）は時間帯を持たず、作った PC の現地時刻で書かれる。
+      # ランナーは UTC なので、日本で展開すると 9 時間ずれる。zip を作る前に日本の時間帯にする
+      # （次の手順は別のプロセスなので、変えた時間帯で時刻を書く）
+      - name: 時間帯を日本にする
+        run: tzutil /s "Tokyo Standard Time"
+
       - name: zip にまとめる
         id: package
         run: |
@@ -51,6 +57,11 @@ jobs:
           Copy-Item target/release/morote.exe, target/release/morotew.exe, target/kbd/kbdmorote.dll, README.md, LICENSE, THIRD-PARTY-NOTICES.md $dir
           Copy-Item docs/install.md "$dir/導入手順.md"
           Compress-Archive -Path "$dir/*" -DestinationPath "dist/$name.zip"
+          "時間帯: $([TimeZoneInfo]::Local.Id)"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead("dist/$name.zip")
+          $zip.Entries | ForEach-Object { "$($_.LastWriteTime.ToString('yyyy-MM-dd HH:mm')) $($_.FullName)" }
+          $zip.Dispose()
           $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  $name.zip" | Out-File -Encoding ascii "dist/$name.zip.sha256"
           "name=$name" >> $env:GITHUB_OUTPUT
