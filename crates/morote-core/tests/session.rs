@@ -389,3 +389,80 @@ fn log_debug_is_passed_to_trace_sink() {
     s.apply_config(&config, &mut Vec::new());
     assert_eq!(*sink.0.lock().unwrap(), [false, true]);
 }
+
+#[test]
+/// `toggle`（メニューの操作。data-model.md §1）: 判定待ちのキーを確定し、送ったキーを解放して `Bypassed` になる。もう一度で `Active` に戻る。
+fn toggle_from_active_flushes_pending_and_releases() {
+    let mut s = session();
+    // 期限で確定して押したままの C02 と、判定待ちの C01
+    assert!(input(&mut s, "C02", KeyAction::Press, 0).is_empty());
+    let mut out = Vec::new();
+    s.on_timer(200 * MS, &mut out);
+    assert_eq!(out, [RawStroke::press(key("C02"))]);
+    assert!(
+        input(&mut s, "C01", KeyAction::Press, 210).is_empty(),
+        "判定待ち"
+    );
+    let mut out = Vec::new();
+    s.toggle(&mut out);
+    assert_eq!(s.state(), SessionState::Bypassed);
+    assert_eq!(s.next_deadline(), None);
+    // 判定待ちの C01 は確定して押下され、送ったキー（C01 と C02）はすべて解放される
+    let presses: Vec<_> = out
+        .iter()
+        .filter(|r| r.action == KeyAction::Press)
+        .collect();
+    assert_eq!(presses, [&RawStroke::press(key("C01"))], "{out:?}");
+    assert!(out.contains(&RawStroke::release(key("C01"))), "{out:?}");
+    assert!(out.contains(&RawStroke::release(key("C02"))), "{out:?}");
+    // 素通しでは文字キーがそのまま届く
+    assert_eq!(
+        input(&mut s, "C03", KeyAction::Press, 220),
+        [RawStroke::press(key("C03"))]
+    );
+    for name in ["C01", "C02", "C03"] {
+        input(&mut s, name, KeyAction::Release, 230);
+    }
+    let mut out = Vec::new();
+    s.toggle(&mut out);
+    assert_eq!(s.state(), SessionState::Active);
+    assert!(out.is_empty(), "{out:?}");
+    assert!(
+        input(&mut s, "C01", KeyAction::Press, 300).is_empty(),
+        "また判定待ちになる"
+    );
+}
+
+#[test]
+/// `toggle` は `Failsafe` では何もしない（切替のキー操作と同じ。data-model.md §1）。
+fn toggle_does_nothing_in_failsafe() {
+    let mut s = session();
+    let mut out = Vec::new();
+    s.release_all(&mut out);
+    out.clear();
+    s.toggle(&mut out);
+    assert_eq!(s.state(), SessionState::Failsafe);
+    assert!(out.is_empty(), "{out:?}");
+}
+
+#[test]
+/// `toggle` は、切替のキー操作と同じストロークを出す（同じ処理を使う。research.md R-09）。
+fn toggle_matches_toggle_chord() {
+    // 切替のキー操作（F11 + F12）で切り替える
+    let mut config = Config::default();
+    config.toggle.keys = vec![key("F11"), key("F12")];
+    let mut by_chord = Session::new(&config, nicola(), Box::new(NoTrace));
+    input(&mut by_chord, "LeftShift", KeyAction::Press, 0);
+    input(&mut by_chord, "C01", KeyAction::Press, 10);
+    let mut chord_out = input(&mut by_chord, "F11", KeyAction::Press, 20);
+    chord_out.extend(step(&mut by_chord, "F12", KeyAction::Press, 21).1);
+    // 同じ入力の後、F11 を押してから toggle で切り替える
+    let mut by_call = Session::new(&config, nicola(), Box::new(NoTrace));
+    input(&mut by_call, "LeftShift", KeyAction::Press, 0);
+    input(&mut by_call, "C01", KeyAction::Press, 10);
+    let mut call_out = input(&mut by_call, "F11", KeyAction::Press, 20);
+    by_call.toggle(&mut call_out);
+    assert_eq!(by_chord.state(), SessionState::Bypassed);
+    assert_eq!(by_call.state(), SessionState::Bypassed);
+    assert_eq!(sorted(chord_out), sorted(call_out));
+}

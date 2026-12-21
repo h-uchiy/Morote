@@ -84,6 +84,10 @@ impl Session {
     /// 次に `on_timer` を呼ぶべき時刻。
     pub fn next_deadline(&self) -> Option<Timestamp>;
 
+    /// 変換と素通しを切り替える（切替のキー操作と同じ処理。メニューの操作が呼ぶ。specs/002-tray-resident/data-model.md §1）。
+    /// `Active` なら判定待ちを確定し、送ったキーを解放して `Bypassed` に。`Bypassed` なら `Active` に。`Failsafe` では何もしない。
+    pub fn toggle(&mut self, out: &mut Vec<RawStroke>);
+
     /// 新しい設定に切り替える。判定待ちのキーを先に確定する（FR-022）。
     pub fn apply_config(&mut self, config: &Config, out: &mut Vec<RawStroke>);
 

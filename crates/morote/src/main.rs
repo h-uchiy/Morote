@@ -1,17 +1,6 @@
-//! Morote の常駐部。Windows 専用（contracts/cli.md）。
-
-#[cfg(windows)]
-mod backend;
-#[cfg(windows)]
-mod interception;
-#[cfg(windows)]
-mod layout_install;
-#[cfg(windows)]
-mod logging;
-#[cfg(windows)]
-mod resident;
-#[cfg(windows)]
-mod watcher;
+//! `morote.exe`: Morote の CLI の入口。Windows 専用（contracts/cli.md）。
+//!
+//! 処理の本体はライブラリ（src/lib.rs）にあり、通知領域のアイコン版（src/bin/morotew.rs）と共有する。
 
 #[cfg(windows)]
 mod cli {
@@ -20,9 +9,9 @@ mod cli {
 
     use clap::{Parser, Subcommand};
 
-    use crate::layout_install::{self, InstallError};
-    use crate::logging;
-    use crate::resident::{self, exit};
+    use morote::layout_install::{self, InstallError};
+    use morote::logging;
+    use morote::resident::{self, exit};
 
     /// NICOLA 配列の親指シフトを入力するための常駐部。
     #[derive(Parser, Debug)]

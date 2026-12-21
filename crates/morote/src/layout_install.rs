@@ -215,7 +215,7 @@ pub fn cancel_pending_delete(entries: &[String], target: &Path) -> Option<Vec<St
 }
 
 #[cfg(windows)]
-pub use windows_impl::{RegistryStore, install, layout_is_loaded, uninstall};
+pub use windows_impl::{RegistryStore, install, is_admin, layout_is_loaded, uninstall};
 
 #[cfg(windows)]
 mod windows_impl {

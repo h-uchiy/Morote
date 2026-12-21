@@ -2,7 +2,7 @@
 //!
 //! フォルダを監視し（エディタは保存のときにファイルを置き換えることがある）、通知が 100 ms 来なくなってから読む。
 //! 解析できなければ 200 ms 後に読み直し、2 回とも失敗したら誤りをログに記録する。有効な設定だけをチャネルで送る。
-//! メインループは、次に起きたとき（キーイベントか期限）に反映する。
+//! メインループは、次に起きたとき（キーイベント、期限、待ち時間の上限 200 ms）に反映する。
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -29,15 +29,24 @@ pub fn load(path: &Path) -> Result<Config, String> {
     parse_config(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// 設定ファイルの誤りを受け取る関数（監視のスレッドから呼ぶ）。誤りの説明には、ファイルの場所を含めない。
+pub type ErrorHandler = Box<dyn Fn(&str) + Send>;
+
 /// `path` の設定ファイルの監視を始める。新しい有効な設定は `sender` に送る。`last` は今使っている設定。
-pub fn watch(path: PathBuf, last: Config, sender: Sender<Config>) -> notify::Result<ConfigWatcher> {
+/// 誤りがあれば、ログに書いてから `on_error` を呼ぶ（アイコン版は通知にする。CLI 版は何もしない）。
+pub fn watch(
+    path: PathBuf,
+    last: Config,
+    sender: Sender<Config>,
+    on_error: ErrorHandler,
+) -> notify::Result<ConfigWatcher> {
     let (events, received) = std::sync::mpsc::channel();
     let mut watcher = notify::recommended_watcher(events)?;
     let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
     watcher.watch(&dir, RecursiveMode::NonRecursive)?;
     std::thread::Builder::new()
         .name("config-watcher".into())
-        .spawn(move || run(&path, last, &received, &sender))
+        .spawn(move || run(&path, last, &received, &sender, &on_error))
         .map_err(|e| notify::Error::generic(&e.to_string()))?;
     Ok(ConfigWatcher { _watcher: watcher })
 }
@@ -47,6 +56,7 @@ fn run(
     mut last: Config,
     received: &Receiver<notify::Result<notify::Event>>,
     sender: &Sender<Config>,
+    on_error: &ErrorHandler,
 ) {
     let name = path.file_name().map(|n| n.to_string_lossy().to_lowercase());
     let concerns = |event: &notify::Event| {
@@ -89,6 +99,8 @@ fn run(
             }
             Err(message) => {
                 tracing::warn!("設定ファイルに誤りがあります。直前の設定のまま動きます: {message}");
+                let prefix = format!("{}: ", path.display());
+                on_error(message.strip_prefix(&prefix).unwrap_or(&message));
             }
         }
     }
@@ -112,7 +124,13 @@ mod tests {
         let path = dir.join("config.toml");
         std::fs::write(&path, morote_core::config::DEFAULT_CONFIG_TOML).unwrap();
         let (sender, configs) = std::sync::mpsc::channel();
-        let _watcher = watch(path.clone(), Config::default(), sender).unwrap();
+        let _watcher = watch(
+            path.clone(),
+            Config::default(),
+            sender,
+            Box::new(|_: &str| {}),
+        )
+        .unwrap();
         std::thread::sleep(Duration::from_millis(100));
 
         std::fs::write(&path, "version = 1\n[judge]\ntime_ms = 999\n").unwrap();
@@ -126,6 +144,47 @@ mod tests {
             .recv_timeout(Duration::from_secs(1))
             .expect("1 秒以内に届く");
         assert_eq!(config.judge.time_ms, 120);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    /// 誤りのときだけ、誤りの説明（ファイルの場所を除いたもの）が呼び出し側に届く
+    /// （specs/002-tray-resident/tasks.md T023。アイコン版はこれを通知にする）。
+    fn reports_errors_to_caller() {
+        let dir = temp_dir("errors");
+        let path = dir.join("config.toml");
+        std::fs::write(&path, morote_core::config::DEFAULT_CONFIG_TOML).unwrap();
+        let (sender, configs) = std::sync::mpsc::channel();
+        let (error_sender, errors) = std::sync::mpsc::channel::<String>();
+        let _watcher = watch(
+            path.clone(),
+            Config::default(),
+            sender,
+            Box::new(move |message: &str| {
+                let _ = error_sender.send(message.to_owned());
+            }),
+        )
+        .unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+
+        std::fs::write(&path, "version = 1\n[judge]\ntime_ms = 120\n").unwrap();
+        configs
+            .recv_timeout(Duration::from_secs(1))
+            .expect("有効な設定が届く");
+        assert!(
+            errors.recv_timeout(Duration::from_millis(300)).is_err(),
+            "有効な設定では呼ばれない"
+        );
+
+        std::fs::write(&path, "version = 1\n[judge]\ntime_ms = 999\n").unwrap();
+        let message = errors
+            .recv_timeout(Duration::from_secs(2))
+            .expect("誤りが届く");
+        assert!(message.contains("3 行"), "{message}");
+        assert!(
+            !message.contains("config.toml"),
+            "場所は含めない: {message}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

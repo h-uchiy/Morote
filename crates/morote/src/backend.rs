@@ -12,7 +12,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::Receiver;
 
 use morote_core::config::Config;
-use morote_core::session::Session;
+use morote_core::session::{Session, SessionState};
 
 /// 方式を開けなかった理由（FR-027）。利用者に、どうすればよいかを案内する。
 #[derive(Debug)]
@@ -60,11 +60,41 @@ pub enum ExitReason {
     Failed(String),
 }
 
+/// ループへの要求（specs/002-tray-resident/data-model.md §2）。画面のスレッドから送る。
+///
+/// ループは起きたとき（キーの受信、期限、待ち時間の上限）に、届いた順にすべて処理する。終了の要求は `RunContext::stop` を使う。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Command {
+    /// 変換と素通しを切り替える（`Session::toggle`）
+    Toggle,
+}
+
+/// 状態の観察者（specs/002-tray-resident/data-model.md §3）。
+///
+/// ループの開始時に今の状態で、その後は状態が変わるたびに新しい状態で呼ばれる。
+/// 契約: キー処理の経路で呼ばれるので、呼び出し元を待たせてはならない（憲章 原則 V）。
+/// アイコン版はウィンドウへのメッセージを置くだけにする。
+pub trait StateObserver: fmt::Debug {
+    fn on_state(&self, state: SessionState);
+}
+
+/// 何もしない観察者（CLI 版）。
+#[derive(Debug, Default)]
+pub struct NoObserver;
+
+impl StateObserver for NoObserver {
+    fn on_state(&self, _state: SessionState) {}
+}
+
 /// ループに渡すもの。
 #[derive(Debug)]
 pub struct RunContext<'a> {
     /// 新しい設定（設定ファイルの再読み込み。FR-022）
     pub configs: &'a Receiver<Config>,
+    /// 画面からの要求（specs/002-tray-resident/research.md R-03）
+    pub commands: &'a Receiver<Command>,
+    /// 状態の観察者
+    pub observer: &'a dyn StateObserver,
     /// `true` になったら、送ったまま解放していないキーの解放を送ってから `ExitReason::Stopped` で戻る
     pub stop: &'a AtomicBool,
 }

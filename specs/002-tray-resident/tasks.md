@@ -28,9 +28,9 @@ plan.md の「Source Code」のとおり。エンジンは `crates/morote-core/`
 
 ## Phase 1: Setup（共通の準備）
 
-- [ ] T001 crates/morote をライブラリと実行ファイルに分ける（research.md R-01）: crates/morote/src/lib.rs を作り、backend・interception・layout_install・logging・resident・watcher のモジュールをそこへ移して公開する。crates/morote/src/main.rs は CLI の入口だけにし、ライブラリを使う。振る舞いは変えず、`cargo test --workspace` と `cargo clippy --workspace --all-targets -- -D warnings` が通ること
-- [ ] T002 crates/morote/Cargo.toml に実行ファイル `morotew`（crates/morote/src/bin/morotew.rs。`#![windows_subsystem = "windows"]`、今は起動してすぐ終わるだけ）を足し、windows-sys の機能 `Win32_UI_Shell`・`Win32_UI_WindowsAndMessaging`・`Win32_Graphics_Gdi`・`Win32_UI_HiDpi` を足す（T001 に依存）
-- [ ] T003 [P] .github/workflows/release.yml の zip に target/release/morotew.exe を入れ、docs/versioning.md の「zip の中身」を直す
+- [x] T001 crates/morote をライブラリと実行ファイルに分ける（research.md R-01）: crates/morote/src/lib.rs を作り、backend・interception・layout_install・logging・resident・watcher のモジュールをそこへ移して公開する。crates/morote/src/main.rs は CLI の入口だけにし、ライブラリを使う。振る舞いは変えず、`cargo test --workspace` と `cargo clippy --workspace --all-targets -- -D warnings` が通ること
+- [x] T002 crates/morote/Cargo.toml に実行ファイル `morotew`（crates/morote/src/bin/morotew.rs。`#![windows_subsystem = "windows"]`、今は起動してすぐ終わるだけ）を足し、windows-sys の機能 `Win32_UI_Shell`・`Win32_UI_WindowsAndMessaging`・`Win32_Graphics_Gdi`・`Win32_UI_HiDpi` を足す（T001 に依存）
+- [x] T003 [P] .github/workflows/release.yml の zip に target/release/morotew.exe を入れ、docs/versioning.md の「zip の中身」を直す
 
 ---
 
@@ -38,14 +38,14 @@ plan.md の「Source Code」のとおり。エンジンは `crates/morote-core/`
 
 **⚠️ CRITICAL**: このフェーズが終わるまで、ユーザーストーリーの作業に入らない
 
-- [ ] T004 [P] crates/morote-core/tests/session.rs に `Session::toggle` のテストを書く（data-model.md §1）: `Active` で判定待ちのキーが確定してから送ったキーが解放されて `Bypassed` になること、`Bypassed` から `Active` に戻ること、`Failsafe` では何もしないこと、切替のキー操作と同じストロークになること
-- [ ] T005 crates/morote-core/src/session.rs に `Session::toggle` を作り、切替のキー操作（`Chord::Toggle`）もこれを呼ぶようにする（research.md R-09）。T004 を通す。specs/001-nicola-mvp/contracts/engine-api.md の `Session` に `toggle` を足す（T004 に依存）
-- [ ] T006 crates/morote/src/backend.rs に、要求 `Command`（data-model.md §2）と観察者のトレイト `StateObserver`（data-model.md §3。契約をドキュメントコメントに書く）、CLI 用の何もしない実装を足し、`RunContext` に `commands` と `observer` を足す（research.md R-03）
-- [ ] T007 crates/morote/src/interception.rs のテストに、起きたときの処理のテストを書く: `Command::Toggle` を受けると状態が切り替わって観察者が新しい状態で呼ばれること、状態が変わらないときは呼ばれないこと、ループの開始時に今の状態で呼ばれること。起きたときの処理（設定の反映、要求の処理、観察者の呼び出し）は、Interception に依存しない関数に切り出してテストする（T006 に依存）
-- [ ] T008 crates/morote/src/interception.rs のループに、待ち時間の上限 200 ms（research.md R-04）、要求の処理、観察者の呼び出しを加える。T007 を通す（T007 に依存）
-- [ ] T009 [P] crates/morote/src/instance.rs に二重起動の防止を作り、テストを先に書く（research.md R-05）: 名前付きのミューテックス `Global\Morote.Converter` を取る関数。取れたら持っている間ほかは取れないこと、手放した後は取れること、`ERROR_ACCESS_DENIED` も「すでに動いている」とみなすこと。テストでは名前を変えて、動いている Morote とぶつからないようにする
-- [ ] T010 crates/morote/src/resident.rs の起動の手順を、準備（`prepare`）と変換（`convert`）に分ける（research.md R-08）: `prepare` はログの開始・設定の読み込み・二重起動の確認（T009）・Interception を開く・独自レイアウトの確認を行い、失敗したら `StartupError`（data-model.md §4）を返す。`convert` は設定の監視と `InputBackend::run` を行い、`StateObserver` と要求の受け口を受け取る。crates/morote/src/main.rs は `StartupError` を標準エラー出力とログに出して、data-model.md §4 の終了コード（すでに動いているときは 6）で終わる。`StartupError` の種類から終了コードへの対応をテストする。`layout install` / `uninstall` は二重起動の確認をしない（FR-023）ことも、テストで確かめる（T006、T009 に依存）
-- [ ] T011 001 の文書を改める: specs/001-nicola-mvp/contracts/cli.md に specs/002-tray-resident/contracts/cli-changes.md の変更を反映し、specs/001-nicola-mvp/research.md R-07 に待ち時間の上限（本フィーチャーの research.md R-04）を書き足す。docs/install.md の「うまくいかないとき」に終了コード 6 を足す
+- [x] T004 [P] crates/morote-core/tests/session.rs に `Session::toggle` のテストを書く（data-model.md §1）: `Active` で判定待ちのキーが確定してから送ったキーが解放されて `Bypassed` になること、`Bypassed` から `Active` に戻ること、`Failsafe` では何もしないこと、切替のキー操作と同じストロークになること
+- [x] T005 crates/morote-core/src/session.rs に `Session::toggle` を作り、切替のキー操作（`Chord::Toggle`）もこれを呼ぶようにする（research.md R-09）。T004 を通す。specs/001-nicola-mvp/contracts/engine-api.md の `Session` に `toggle` を足す（T004 に依存）
+- [x] T006 crates/morote/src/backend.rs に、要求 `Command`（data-model.md §2）と観察者のトレイト `StateObserver`（data-model.md §3。契約をドキュメントコメントに書く）、CLI 用の何もしない実装を足し、`RunContext` に `commands` と `observer` を足す（research.md R-03）
+- [x] T007 crates/morote/src/interception.rs のテストに、起きたときの処理のテストを書く: `Command::Toggle` を受けると状態が切り替わって観察者が新しい状態で呼ばれること、状態が変わらないときは呼ばれないこと、ループの開始時に今の状態で呼ばれること。起きたときの処理（設定の反映、要求の処理、観察者の呼び出し）は、Interception に依存しない関数に切り出してテストする（T006 に依存）
+- [x] T008 crates/morote/src/interception.rs のループに、待ち時間の上限 200 ms（research.md R-04）、要求の処理、観察者の呼び出しを加える。T007 を通す（T007 に依存）
+- [x] T009 [P] crates/morote/src/instance.rs に二重起動の防止を作り、テストを先に書く（research.md R-05）: 名前付きのミューテックス `Global\Morote.Converter` を取る関数。取れたら持っている間ほかは取れないこと、手放した後は取れること、`ERROR_ACCESS_DENIED` も「すでに動いている」とみなすこと。テストでは名前を変えて、動いている Morote とぶつからないようにする
+- [x] T010 crates/morote/src/resident.rs の起動の手順を、準備（`prepare`）と変換（`convert`）に分ける（research.md R-08）: `prepare` はログの開始・設定の読み込み・二重起動の確認（T009）・Interception を開く・独自レイアウトの確認を行い、失敗したら `StartupError`（data-model.md §4）を返す。`convert` は設定の監視と `InputBackend::run` を行い、`StateObserver` と要求の受け口を受け取る。crates/morote/src/main.rs は `StartupError` を標準エラー出力とログに出して、data-model.md §4 の終了コード（すでに動いているときは 6）で終わる。`StartupError` の種類から終了コードへの対応をテストする。`layout install` / `uninstall` は二重起動の確認をしない（FR-023）ことも、テストで確かめる（T006、T009 に依存）
+- [x] T011 001 の文書を改める: specs/001-nicola-mvp/contracts/cli.md に specs/002-tray-resident/contracts/cli-changes.md の変更を反映し、specs/001-nicola-mvp/research.md R-07 に待ち時間の上限（本フィーチャーの research.md R-04）を書き足す。docs/install.md の「うまくいかないとき」に終了コード 6 を足す
 
 **Checkpoint**: CLI 版が今までどおり動き（終了コード 6 を除く）、要求・観察者・二重起動の防止が使える状態
 
@@ -59,15 +59,15 @@ plan.md の「Source Code」のとおり。エンジンは `crates/morote-core/`
 
 ### Tests for User Story 1
 
-- [ ] T012 [P] [US1] crates/morote/src/tray/icon.rs のテストを書く（data-model.md §5、research.md R-06）: 16・20・24・32 画素のそれぞれで、`Active` は中央が不透明、`Bypassed` は中央が透明で輪郭が不透明、`Failsafe` は三角の外の上の角が透明で中央に白い画素があること、3 つの画素の並びが互いに違うこと
+- [x] T012 [P] [US1] crates/morote/src/tray/icon.rs のテストを書く（data-model.md §5、research.md R-06）: 16・20・24・32 画素のそれぞれで、`Active` は中央が不透明、`Bypassed` は中央が透明で輪郭が不透明、`Failsafe` は三角の外の上の角が透明で中央に白い画素があること、3 つの画素の並びが互いに違うこと
 
 ### Implementation for User Story 1
 
-- [ ] T013 [US1] crates/morote/src/tray/icon.rs に、状態と大きさから RGBA の画素を描く関数（Windows に依存しない）と、それを `CreateIconIndirect` でアイコンにする関数を作る。T012 を通す（T012 に依存）
-- [ ] T014 [P] [US1] crates/morote/src/logging.rs に、標準エラー出力に書かないログの開始を足す（research.md R-12）
-- [ ] T015 [US1] crates/morote/src/tray/mod.rs に画面のスレッドを作る（research.md R-02、R-03、R-13）: 隠したトップレベルのウィンドウ、メッセージループ、`Shell_NotifyIconW` によるアイコンの登録と削除（`NOTIFYICON_VERSION_4`）、`TaskbarCreated` での登録し直し（FR-008）、変換のスレッドの起動（`resident::convert`）、変換のスレッドが戻ったら知らせを受けてアイコンを消して終わること、画面の処理のパニックを捕まえて停止の印を立て、変換のスレッドを待ってから終わること。変換のスレッドがエラー（`ExitReason::Failed`）で戻ったときは、ログに書き、メッセージボックスで知らせてから、アイコンを消して終わる（FR-016a、contracts/tray.md の「終わり方」）。アイコンは画面の拡大率に合わせた大きさ（`GetSystemMetricsForDpi(SM_CXSMICON)`）で作り、`WM_DPICHANGED` などで拡大率が変わったら作り直す（research.md R-06）（T010、T013、T014 に依存）
-- [ ] T016 [US1] crates/morote/src/bin/morotew.rs を入口にする: ログの開始（T014）→ `resident::prepare` → 失敗なら `StartupError` をメッセージボックスで出して終わる（contracts/tray.md の「起動」）→ 成功なら画面のスレッド（T015）を動かす（T015 に依存）
-- [ ] T017 [US1] crates/morote/src/tray/mod.rs で Windows の終了・サインアウトを扱う（research.md R-11）: `WM_QUERYENDSESSION` に終われると答え、`WM_ENDSESSION` で停止の印を立てて、変換のスレッドが戻るのを最大 2 秒待つ（T015 に依存）
+- [x] T013 [US1] crates/morote/src/tray/icon.rs に、状態と大きさから RGBA の画素を描く関数（Windows に依存しない）と、それを `CreateIconIndirect` でアイコンにする関数を作る。T012 を通す（T012 に依存）
+- [x] T014 [P] [US1] crates/morote/src/logging.rs に、標準エラー出力に書かないログの開始を足す（research.md R-12）
+- [x] T015 [US1] crates/morote/src/tray/mod.rs に画面のスレッドを作る（research.md R-02、R-03、R-13）: 隠したトップレベルのウィンドウ、メッセージループ、`Shell_NotifyIconW` によるアイコンの登録と削除（`NOTIFYICON_VERSION_4`）、`TaskbarCreated` での登録し直し（FR-008）、変換のスレッドの起動（`resident::convert`）、変換のスレッドが戻ったら知らせを受けてアイコンを消して終わること、画面の処理のパニックを捕まえて停止の印を立て、変換のスレッドを待ってから終わること。変換のスレッドがエラー（`ExitReason::Failed`）で戻ったときは、ログに書き、メッセージボックスで知らせてから、アイコンを消して終わる（FR-016a、contracts/tray.md の「終わり方」）。アイコンは画面の拡大率に合わせた大きさ（`GetSystemMetricsForDpi(SM_CXSMICON)`）で作り、`WM_DPICHANGED` などで拡大率が変わったら作り直す（research.md R-06）（T010、T013、T014 に依存）
+- [x] T016 [US1] crates/morote/src/bin/morotew.rs を入口にする: ログの開始（T014）→ `resident::prepare` → 失敗なら `StartupError` をメッセージボックスで出して終わる（contracts/tray.md の「起動」）→ 成功なら画面のスレッド（T015）を動かす（T015 に依存）
+- [x] T017 [US1] crates/morote/src/tray/mod.rs で Windows の終了・サインアウトを扱う（research.md R-11）: `WM_QUERYENDSESSION` に終われると答え、`WM_ENDSESSION` で停止の印を立てて、変換のスレッドが戻るのを最大 2 秒待つ（T015 に依存）
 - [ ] T018 [US1] specs/002-tray-resident/quickstart.md のシナリオ 1、2、11、12、17 を実行し、specs/002-tray-resident/checklists/manual-results.md を作って記録する
 
 **Checkpoint**: アイコン版だけで常駐でき、終了で入力が元に戻る
@@ -80,9 +80,9 @@ plan.md の「Source Code」のとおり。エンジンは `crates/morote-core/`
 
 **Independent Test**: quickstart.md のシナリオ 3〜6、8、15、21、22
 
-- [ ] T019 [US2] crates/morote/src/tray/mod.rs に、アイコン版の `StateObserver`（`PostMessageW` だけを行う。data-model.md §3）と、そのメッセージを受けてアイコンとマウスを重ねたときの文字を変える処理を作る（data-model.md §5、FR-007）
-- [ ] T020 [US2] crates/morote/src/tray/mod.rs に、右クリックとキーボードの操作（`WM_CONTEXTMENU`。FR-010）で開くメニューを作る（contracts/tray.md の「メニュー」、research.md R-10）: 状態に応じた「変換を止める / 変換を再開する」（`Failsafe` では選べない）と `Command::Toggle` の送信、「設定ファイルを開く」（なければ既定の内容で作る。001 の処理を使う。関連づけがなければメモ帳）、「ログのフォルダを開く」（なければ作る）、「終了」（停止の印を立てて終わる）。表示の前に `SetForegroundWindow` を呼ぶ（T019 に依存）
-- [ ] T021 [US2] crates/morote/src/tray/mod.rs に、`Failsafe` になったときの通知（data-model.md §6、`NIF_INFO`）とログへの記録を作る。通知の文に打鍵の内容を含めない（FR-018）（T019 に依存）
+- [x] T019 [US2] crates/morote/src/tray/mod.rs に、アイコン版の `StateObserver`（`PostMessageW` だけを行う。data-model.md §3）と、そのメッセージを受けてアイコンとマウスを重ねたときの文字を変える処理を作る（data-model.md §5、FR-007）
+- [x] T020 [US2] crates/morote/src/tray/mod.rs に、右クリックとキーボードの操作（`WM_CONTEXTMENU`。FR-010）で開くメニューを作る（contracts/tray.md の「メニュー」、research.md R-10）: 状態に応じた「変換を止める / 変換を再開する」（`Failsafe` では選べない）と `Command::Toggle` の送信、「設定ファイルを開く」（なければ既定の内容で作る。001 の処理を使う。関連づけがなければメモ帳）、「ログのフォルダを開く」（なければ作る）、「終了」（停止の印を立てて終わる）。表示の前に `SetForegroundWindow` を呼ぶ（T019 に依存）
+- [x] T021 [US2] crates/morote/src/tray/mod.rs に、`Failsafe` になったときの通知（data-model.md §6、`NIF_INFO`）とログへの記録を作る。通知の文に打鍵の内容を含めない（FR-018）（T019 に依存）
 - [ ] T022 [US2] quickstart.md のシナリオ 3〜6、8、15、21、22 と SC-004 の確認（quickstart.md の表の下）を実行し、specs/002-tray-resident/checklists/manual-results.md に記録する
 
 **Checkpoint**: アイコンだけで状態が分かり、ふだんの操作がメニューでできる
@@ -95,8 +95,8 @@ plan.md の「Source Code」のとおり。エンジンは `crates/morote-core/`
 
 **Independent Test**: quickstart.md のシナリオ 7、13
 
-- [ ] T023 [US3] crates/morote/src/watcher.rs に、設定の誤りを呼び出し側に知らせる口（誤りの文字列を受け取る関数）を足し、テスト（`sends_valid_configs_only` の隣）で、誤りのときだけ呼ばれることを確かめる。CLI 版は今までどおりログに書くだけにする
-- [ ] T024 [US3] crates/morote/src/tray/mod.rs に、設定の誤りの通知（data-model.md §6）を作る。通知の文に打鍵の内容を含めない（FR-018）。監視のスレッドからは `PostMessageW` で画面のスレッドに渡す（research.md R-03）（T023 に依存）
+- [x] T023 [US3] crates/morote/src/watcher.rs に、設定の誤りを呼び出し側に知らせる口（誤りの文字列を受け取る関数）を足し、テスト（`sends_valid_configs_only` の隣）で、誤りのときだけ呼ばれることを確かめる。CLI 版は今までどおりログに書くだけにする
+- [x] T024 [US3] crates/morote/src/tray/mod.rs に、設定の誤りの通知（data-model.md §6）を作る。通知の文に打鍵の内容を含めない（FR-018）。監視のスレッドからは `PostMessageW` で画面のスレッドに渡す（research.md R-03）（T023 に依存）
 - [ ] T025 [US3] quickstart.md のシナリオ 7、13 と、独自レイアウトが有効でないときの起動（001 の quickstart のシナリオ 13 と同じ手順を `morotew.exe` で）を実行し、specs/002-tray-resident/checklists/manual-results.md に記録する
 
 **Checkpoint**: コンソールがなくても、起動の失敗と設定の誤りに気づける

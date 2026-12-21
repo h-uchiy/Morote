@@ -79,11 +79,7 @@ impl Session {
                 return Control::Exit;
             }
             Filter::Fired(Chord::Toggle) => {
-                match self.state {
-                    SessionState::Active => self.leave_active(SessionState::Bypassed, out),
-                    SessionState::Bypassed => self.state = SessionState::Active,
-                    SessionState::Failsafe => {}
-                }
+                self.switch(out);
                 Control::Continue
             }
             Filter::Forward => {
@@ -103,6 +99,15 @@ impl Session {
         };
         self.record(&out[start..]);
         control
+    }
+
+    /// 変換と素通しを切り替える（メニューの「変換を止める・再開する」。specs/002-tray-resident/data-model.md §1）。
+    /// 切替のキー操作と同じ処理で、`Active` なら判定待ちを確定し、送ったキーを解放して `Bypassed` に、
+    /// `Bypassed` なら `Active` に戻る。`Failsafe` では何もしない。送るストロークを `out` に追加する。
+    pub fn toggle(&mut self, out: &mut Vec<RawStroke>) {
+        let start = out.len();
+        self.switch(out);
+        self.record(&out[start..]);
     }
 
     /// 期限が来たときに呼ぶ。`now` が期限より前なら何もしない。
@@ -145,6 +150,15 @@ impl Session {
         self.injected.release_all(out);
         self.judge.reset();
         self.state = SessionState::Failsafe;
+    }
+
+    /// 切替の本体（`toggle` と切替のキー操作が使う）。送ったストロークの記録は呼び出し側で行う。
+    fn switch(&mut self, out: &mut Vec<RawStroke>) {
+        match self.state {
+            SessionState::Active => self.leave_active(SessionState::Bypassed, out),
+            SessionState::Bypassed => self.state = SessionState::Active,
+            SessionState::Failsafe => {}
+        }
     }
 
     /// `Active` から素通しに移る: 判定待ちのキーを確定してから、送ったキーをすべて解放する。

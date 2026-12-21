@@ -31,6 +31,6 @@
 タグを付ける前に試すには、GitHub の Actions の画面で Release ワークフローを手動で実行する（Run workflow）。
 リリースは作らず、zip とリリースノートをワークフローの成果物として置く。
 
-zip の中身: `morote.exe`、`kbdmorote.dll`、`導入手順.md`（[install.md](install.md)）、`README.md`、`LICENSE`、`THIRD-PARTY-NOTICES.md`。
+zip の中身: `morote.exe`（CLI）、`morotew.exe`（通知領域のアイコン版）、`kbdmorote.dll`、`導入手順.md`（[install.md](install.md)）、`README.md`、`LICENSE`、`THIRD-PARTY-NOTICES.md`。
 依存のクレートを変えたら `cargo xtask notices` で `THIRD-PARTY-NOTICES.md` を作り直す（CI の `cargo xtask check-docs` が食い違いを見つける）。
 Interception の DLL は同梱しない（Interception のライセンスのため。利用者が入手する）。

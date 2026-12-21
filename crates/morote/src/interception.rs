@@ -21,7 +21,7 @@ use windows_sys::Win32::System::LibraryLoader::{
     GetProcAddress, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
 };
 
-use crate::backend::{ExitReason, InputBackend, OpenError, RunContext};
+use crate::backend::{Command, ExitReason, InputBackend, OpenError, RunContext, StateObserver};
 
 /// `interception.h` の `InterceptionKeyState`。
 pub const KEY_UP: u16 = 0x01;
@@ -348,12 +348,62 @@ fn guarded(
     control
 }
 
-/// 期限までの待ち時間（ミリ秒、切り上げ）。期限がなければ無期限。
+/// 待ち時間の上限（ミリ秒。specs/002-tray-resident/research.md R-04）。
+///
+/// Interception の待ちは、キーの受信か時間切れでしか起きない。停止の印や画面からの要求を、キーを押さなくても
+/// この時間のうちに反映するため、期限がなくても上限で起きる。起きて要求を確かめるだけなので、負荷はほぼない。
+const MAX_WAIT_MS: u32 = 200;
+
+/// 期限までの待ち時間（ミリ秒、切り上げ）。期限がないか遠ければ、上限（`MAX_WAIT_MS`）。
 fn timeout_ms(deadline: Option<Timestamp>, now: Timestamp) -> u32 {
     match deadline {
-        None => INFINITE,
+        None => MAX_WAIT_MS,
         Some(d) if d <= now => 0,
-        Some(d) => u32::try_from((d - now).div_ceil(1000)).unwrap_or(INFINITE - 1),
+        Some(d) => {
+            u32::try_from((d - now).div_ceil(1000)).map_or(MAX_WAIT_MS, |ms| ms.min(MAX_WAIT_MS))
+        }
+    }
+}
+
+/// 起きたときの処理のうち、Interception に依存しない部分（設定の反映、画面からの要求、状態の知らせ）。
+#[derive(Debug, Default)]
+struct Wake {
+    /// 最後に観察者に知らせた状態。まだ知らせていなければ `None`
+    reported: Option<SessionState>,
+}
+
+impl Wake {
+    /// 届いた新しい設定と要求を、届いた順にすべて処理し、送るストロークを `raw` に追加する。
+    /// 新しい設定は、判定待ちのキーを確定してから反映する（FR-022、001 の research.md R-09）。
+    fn handle_requests(
+        &mut self,
+        session: &mut Session,
+        context: &RunContext<'_>,
+        raw: &mut Vec<RawStroke>,
+    ) {
+        while let Ok(config) = context.configs.try_recv() {
+            guarded(session, raw, |s, raw| {
+                s.apply_config(&config, raw);
+                Control::Continue
+            });
+        }
+        while let Ok(command) = context.commands.try_recv() {
+            match command {
+                Command::Toggle => guarded(session, raw, |s, raw| {
+                    s.toggle(raw);
+                    Control::Continue
+                }),
+            };
+        }
+    }
+
+    /// 状態が前に知らせたときと違えば（初回は必ず）、観察者に知らせる。
+    fn report(&mut self, session: &Session, observer: &dyn StateObserver) {
+        let state = session.state();
+        if self.reported != Some(state) {
+            self.reported = Some(state);
+            observer.on_state(state);
+        }
     }
 }
 
@@ -400,9 +450,11 @@ impl InputBackend for InterceptionBackend {
                     );
                 }
             };
+        let mut wake = Wake::default();
         loop {
-            // 停止の要求は、ストロークを受け取るか期限が来て目を覚ましたときに見る
-            // （Ctrl+C のキー自体もここを通るので、キーを離せばすぐに目を覚ます）
+            // 状態が変わっていれば、待つ前に知らせる（初回は今の状態）
+            wake.report(session, context.observer);
+            // 停止の要求は、ストロークを受け取るか、期限か待ち時間の上限で目を覚ましたときに見る
             if context.stop.load(Ordering::SeqCst) {
                 // 送ったまま解放していないキーを解放してから終わる（FR-024 と同じ手順）
                 raw.clear();
@@ -412,17 +464,15 @@ impl InputBackend for InterceptionBackend {
             }
             let deadline = session.next_deadline();
             let woke = ctx.wait(timeout_ms(deadline, now()));
-            // 新しい設定は、起きたときに、判定待ちのキーを確定してから反映する（FR-022、R-09）
-            while let Ok(config) = context.configs.try_recv() {
-                guarded(session, &mut raw, |s, raw| {
-                    s.apply_config(&config, raw);
-                    Control::Continue
-                });
-                send(last_device, &mut raw, &mut strokes);
-            }
+            wake.handle_requests(session, &context, &mut raw);
+            send(last_device, &mut raw, &mut strokes);
             match woke {
                 None => {
                     let time = now();
+                    // 待ち時間の上限で起きただけなら、期限の処理はしない（記録も作らない）
+                    if !deadline.is_some_and(|d| d <= time) {
+                        continue;
+                    }
                     guarded(session, &mut raw, |s, raw| {
                         s.on_timer(time, raw);
                         Control::Continue
@@ -472,6 +522,7 @@ mod tests {
     use morote_core::config::Config;
     use morote_core::layout::nicola;
     use morote_core::trace::NoTrace;
+    use std::sync::atomic::AtomicBool;
 
     #[test]
     /// エンジンがパニックしたら、途中のストロークを捨て、送ったキーを解放して素通しにする（FR-025）。
@@ -551,13 +602,98 @@ mod tests {
         assert_eq!(context.wait(0), None);
     }
 
+    /// 呼ばれた状態を記録する観察者。
+    #[derive(Debug, Default)]
+    struct Recorder(std::cell::RefCell<Vec<SessionState>>);
+
+    impl StateObserver for Recorder {
+        fn on_state(&self, state: SessionState) {
+            self.0.borrow_mut().push(state);
+        }
+    }
+
     #[test]
-    /// 期限までの待ち時間は切り上げ。期限を過ぎていれば 0、期限がなければ無期限。
+    /// 起きたときの処理: 開始時に今の状態を知らせ、`Command::Toggle` で切り替わったら新しい状態を知らせる。
+    /// 状態が変わらなければ知らせない（specs/002-tray-resident/data-model.md §2・§3）。
+    fn wake_handles_toggle_and_reports_changes() {
+        let mut session = Session::new(&Config::default(), nicola(), Box::new(NoTrace));
+        let (_config_sender, configs) = std::sync::mpsc::channel::<Config>();
+        let (command_sender, commands) = std::sync::mpsc::channel::<Command>();
+        let recorder = Recorder::default();
+        let stop = AtomicBool::new(false);
+        let context = RunContext {
+            configs: &configs,
+            commands: &commands,
+            observer: &recorder,
+            stop: &stop,
+        };
+        let mut wake = Wake::default();
+        let mut raw = Vec::new();
+        wake.report(&session, context.observer);
+        assert_eq!(*recorder.0.borrow(), [SessionState::Active], "開始時");
+        // 何も届いていなければ、何もせず、知らせもしない
+        wake.handle_requests(&mut session, &context, &mut raw);
+        wake.report(&session, context.observer);
+        assert_eq!(recorder.0.borrow().len(), 1);
+        assert!(raw.is_empty());
+        // 押したままのキーがあれば、切り替えるときに解放する
+        let shift = PhysicalKey::from_name("LeftShift").unwrap();
+        let event = KeyEvent {
+            key: shift,
+            action: KeyAction::Press,
+            time: 0,
+        };
+        guarded(&mut session, &mut raw, |s, raw| s.on_input(event, raw));
+        raw.clear();
+        command_sender.send(Command::Toggle).unwrap();
+        wake.handle_requests(&mut session, &context, &mut raw);
+        wake.report(&session, context.observer);
+        assert_eq!(session.state(), SessionState::Bypassed);
+        assert_eq!(raw, [RawStroke::release(shift)]);
+        assert_eq!(
+            *recorder.0.borrow(),
+            [SessionState::Active, SessionState::Bypassed]
+        );
+        // 2 つ届けば、届いた順に処理する（止めて、再開する）。終わりの状態が同じなら知らせない
+        raw.clear();
+        command_sender.send(Command::Toggle).unwrap();
+        command_sender.send(Command::Toggle).unwrap();
+        wake.handle_requests(&mut session, &context, &mut raw);
+        wake.report(&session, context.observer);
+        assert_eq!(session.state(), SessionState::Bypassed);
+        assert_eq!(recorder.0.borrow().len(), 2);
+        // 設定の再読み込みで状態が変わらなければ、知らせない
+        _config_sender.send(Config::default()).unwrap();
+        wake.handle_requests(&mut session, &context, &mut raw);
+        wake.report(&session, context.observer);
+        assert_eq!(recorder.0.borrow().len(), 2);
+    }
+
+    #[test]
+    /// エンジンのエラーで `Failsafe` になったことも知らせる。
+    fn wake_reports_failsafe() {
+        let mut session = Session::new(&Config::default(), nicola(), Box::new(NoTrace));
+        let recorder = Recorder::default();
+        let mut wake = Wake::default();
+        wake.report(&session, &recorder);
+        let mut raw = Vec::new();
+        session.release_all(&mut raw);
+        wake.report(&session, &recorder);
+        assert_eq!(
+            *recorder.0.borrow(),
+            [SessionState::Active, SessionState::Failsafe]
+        );
+    }
+
+    #[test]
+    /// 期限までの待ち時間は切り上げ。期限を過ぎていれば 0、期限がなければ上限。
     fn timeout_rounds_up() {
-        assert_eq!(timeout_ms(None, 0), INFINITE);
+        assert_eq!(timeout_ms(None, 0), MAX_WAIT_MS);
         assert_eq!(timeout_ms(Some(50_000), 0), 50);
         assert_eq!(timeout_ms(Some(50_001), 0), 51);
         assert_eq!(timeout_ms(Some(10), 20), 0);
+        // 期限が遠くても、上限で起きる（specs/002-tray-resident/research.md R-04）
+        assert_eq!(timeout_ms(Some(10_000_000), 0), MAX_WAIT_MS);
     }
 
     #[test]

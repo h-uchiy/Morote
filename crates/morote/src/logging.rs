@@ -1,6 +1,6 @@
 //! ログ（tasks.md T063、research.md R-10、data-model.md §9）。
 //!
-//! `%LOCALAPPDATA%\Morote\logs\` に日ごとのファイルを書き、7 日分を残す。標準エラー出力にも出す（コンソールから起動したときに見える）。
+//! `%LOCALAPPDATA%\Morote\logs\` に日ごとのファイルを書き、7 日分を残す。CLI 版は標準エラー出力にも出す（コンソールから起動したときに見える）。
 //! どちらも別スレッドで書く（`non_blocking`）。キー処理の経路でファイルやコンソールへの書き込みを待たないため（憲章 原則 V）。
 //! コンソールで文字を選択している間は書き込みが止まるが、そのときもキー処理は止まらない（書けなかった分は捨てる）。
 //!
@@ -25,6 +25,7 @@ const TRACE_TARGET: &str = "morote::trace";
 const KEEP_DAYS: usize = 7;
 
 /// ログの書き出しを続けるための値。落とすと、残りを書き出してから書き出しのスレッドを止める。
+#[derive(Debug)]
 pub struct Logging {
     _guards: Vec<WorkerGuard>,
     /// ログファイルのフォルダ。ファイルに書けないときは `None`
@@ -32,13 +33,23 @@ pub struct Logging {
 }
 
 /// ログファイルのフォルダ（`%LOCALAPPDATA%\Morote\logs`）。
-fn log_dir() -> Option<PathBuf> {
+pub fn log_dir() -> Option<PathBuf> {
     let local = std::env::var_os("LOCALAPPDATA")?;
     Some(PathBuf::from(local).join("Morote").join("logs"))
 }
 
-/// 常駐部のログを始める。ファイルに書けなくても、標準エラー出力には出す。
+/// 常駐部（CLI 版）のログを始める。ファイルに書けなくても、標準エラー出力には出す。
 pub fn init_resident() -> Logging {
+    init(true)
+}
+
+/// アイコン版のログを始める。標準エラー出力がないので、ファイルにだけ書く（specs/002-tray-resident/research.md R-12）。
+pub fn init_tray() -> Logging {
+    init(false)
+}
+
+/// ログを始める。`console` が真なら、標準エラー出力にも出す。
+fn init(console: bool) -> Logging {
     let filter = Targets::new()
         .with_default(Level::INFO)
         .with_target(TRACE_TARGET, Level::DEBUG);
@@ -72,13 +83,15 @@ pub fn init_resident() -> Logging {
     };
 
     // 標準エラー出力がない（コンソールなしで起動した）ときは、書き込みが失敗して捨てられるだけ
-    let ansi = std::io::stderr().is_terminal();
-    let (writer, guard) = tracing_appender::non_blocking(std::io::stderr());
-    guards.push(guard);
-    let console_layer = fmt::layer()
-        .with_writer(writer)
-        .with_ansi(ansi)
-        .with_target(false);
+    let console_layer = console.then(|| {
+        let ansi = std::io::stderr().is_terminal();
+        let (writer, guard) = tracing_appender::non_blocking(std::io::stderr());
+        guards.push(guard);
+        fmt::layer()
+            .with_writer(writer)
+            .with_ansi(ansi)
+            .with_target(false)
+    });
 
     tracing_subscriber::registry()
         .with(filter)
@@ -86,7 +99,7 @@ pub fn init_resident() -> Logging {
         .with(console_layer)
         .init();
     if let Some(e) = file_error {
-        tracing::warn!("ログファイルを作れません。標準エラー出力にだけ出します: {e}");
+        tracing::warn!("ログファイルを作れません: {e}");
     }
     Logging {
         _guards: guards,
