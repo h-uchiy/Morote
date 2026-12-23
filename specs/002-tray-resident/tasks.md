@@ -83,7 +83,7 @@ plan.md の「Source Code」のとおり。エンジンは `crates/morote-core/`
 - [x] T019 [US2] crates/morote/src/tray/mod.rs に、アイコン版の `StateObserver`（`PostMessageW` だけを行う。data-model.md §3）と、そのメッセージを受けてアイコンとマウスを重ねたときの文字を変える処理を作る（data-model.md §5、FR-007）
 - [x] T020 [US2] crates/morote/src/tray/mod.rs に、右クリックとキーボードの操作（`WM_CONTEXTMENU`。FR-010）で開くメニューを作る（contracts/tray.md の「メニュー」、research.md R-10）: 状態に応じた「変換を止める / 変換を再開する」（`Failsafe` では選べない）と `Command::Toggle` の送信、「設定ファイルを開く」（なければ既定の内容で作る。001 の処理を使う。関連づけがなければメモ帳）、「ログのフォルダを開く」（なければ作る）、「終了」（停止の印を立てて終わる）。表示の前に `SetForegroundWindow` を呼ぶ（T019 に依存）
 - [x] T021 [US2] crates/morote/src/tray/mod.rs に、`Failsafe` になったときの通知（data-model.md §6、`NIF_INFO`）とログへの記録を作る。通知の文に打鍵の内容を含めない（FR-018）（T019 に依存）
-- [ ] T022 [US2] quickstart.md のシナリオ 3〜6、8、15、21、22 と SC-004 の確認（quickstart.md の表の下）を実行し、specs/002-tray-resident/checklists/manual-results.md に記録する
+- [x] T022 [US2] quickstart.md のシナリオ 3〜6、8、15、21、22 と SC-004 の確認（quickstart.md の表の下）を実行し、specs/002-tray-resident/checklists/manual-results.md に記録する
 
 **Checkpoint**: アイコンだけで状態が分かり、ふだんの操作がメニューでできる
 

@@ -1,4 +1,4 @@
-# 引き継ぎメモ（2026-12-21 更新）
+# 引き継ぎメモ（2026-12-22 更新）
 
 クラウドセッションからローカル（UM790Pro）の Claude Code へ作業を引き継ぐためのメモ。
 決定事項の正本は憲章と仕様であり、本メモはその要約と、仕様に書いていない調査メモである。
@@ -10,13 +10,14 @@
 - 品質チェックリスト: `specs/001-nicola-mvp/checklists/requirements.md`（全項目合格）
 - Spec Kit の進捗（2026-12-21）: constitution → specify → clarify → plan → tasks → implement。
   US1〜US5 と Polish の文書・ライセンス（T066〜T068）まで実装した。T016 まで値を確定し、T015 は済んだ分を research.md R-12 に追記した。
-  **残りは実機での確認**: T069〜T071、spike の T009・T011、別の PC での T052・T053 など。一覧は
+  **残りは実機での確認**: T069〜T071、spike の T009・T011、別の PC での T052 など（T053 と PowerShell の S4 は 2026-12-22 に済んだ）。一覧は
   `specs/001-nicola-mvp/checklists/manual-results.md` の「未実施の確認」にある。
 - 002 の仕様: `specs/002-tray-resident/`（通知領域のアイコンで常駐する `morotew.exe`。CLI の `morote.exe` は残す）。
   Spec Kit の進捗（2026-12-21）: specify → plan → tasks → analyze → implement。US1〜US5 と Polish の文書まで実装した。
   `crates/morote` はライブラリ（`src/lib.rs`）と 2 つの実行ファイル（`src/main.rs` が `morote.exe`、`src/bin/morotew.rs` が `morotew.exe`）。
-  **残りは実機での確認**: T018、T022、T025、T026、T028、T029（quickstart.md のシナリオ 1〜22）。
-- 配布: GitHub の Releases に v0.1.0-alpha.1 をプレリリースとして公開した（`morotew.exe` は入っていない）。
+  **残りは実機での確認**: T018（20 回の起動、サインアウト）、T026（ユーザーの切り替え）、T029（001 の CLI のシナリオ）。
+  T022・T025・T028 は済んだ。一覧は `specs/002-tray-resident/checklists/manual-results.md` の「未実施の確認」にある。
+- 配布: GitHub の Releases に v0.1.0-alpha.2 をプレリリースとして公開した（`morotew.exe` を含む）。
   タグを push するとリリース用のワークフローが下書きを作る（docs/versioning.md）。
 - Spec Kit のスクリプトは Python 版（`.specify/scripts/python/`）。Windows では `python` で実行できる。
 
