@@ -25,11 +25,20 @@ time_ms = 50
 # 逐次打鍵の判定の係数 n（NICOLA 規格書 本文 5.5.2）。1.0〜10.0。
 # 文字キー → 親指キー → 文字キーの解放 の順のとき、t1 > t2 × n なら逐次打鍵とする。
 sequential_factor = 1.86
+# 判定時間を過ぎても同時打鍵とみなす方式。thumb.single_stroke = false のときだけ "off" 以外にできる。
+#   "off"         : NICOLA 規格書どおり。
+#   "thumb_first" : 親指キーを押している間は、後から押した文字キーをすべてシフト面にする。
+#   "both"        : さらに、文字キーを押している間に押した親指キーとも、何秒たっていても組む。
+#                   単独打鍵の文字は、文字キーを離すか次のキーを押したときに入力され、リピートしない。
+unlimited = "off"
 
 [thumb]
 # 親指キーに使う物理キー。文字キー以外の物理キー名。
 left = "Muhenkan"
 right = "Henkan"
+# false にすると、親指キーを単独で打鍵しても何も届けない（親指キーをシフト専用にする）。
+# 変換・無変換は、IME の設定でスペースキーなどに割り当てて使う。
+single_stroke = true
 
 [toggle]
 # 変換の有効・無効を切り替えるキー操作。同時に押す物理キー名を 2〜4 個。
@@ -59,6 +68,32 @@ pub struct JudgeSettings {
     pub time_ms: u32,
     /// 逐次打鍵の判定の係数 n。data-model.md §7 `Config.judge.sequential_factor`
     pub sequential_factor: f64,
+    /// 判定時間を過ぎても同時打鍵とみなす方式（specs/003-dedicated-thumb-shift の FR-003）
+    pub unlimited: Unlimited,
+}
+
+/// 判定時間を過ぎても同時打鍵とみなす方式（specs/003-dedicated-thumb-shift の FR-003、plan.md「設計」）。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Unlimited {
+    /// NICOLA 規格書どおり（連続シフトなし）
+    #[default]
+    Off,
+    /// 親指キーが先のとき無限: 押し続けている親指キーを、後から押した文字キーとも組ませる（連続シフト）
+    ThumbFirst,
+    /// どちらが先でも無限: 上に加えて、文字キーの判定待ちに期限を設けない
+    Both,
+}
+
+impl Unlimited {
+    /// 設定ファイルに書く名前から。
+    fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "off" => Some(Self::Off),
+            "thumb_first" => Some(Self::ThumbFirst),
+            "both" => Some(Self::Both),
+            _ => None,
+        }
+    }
 }
 
 /// `[thumb]` の表。
@@ -68,6 +103,8 @@ pub struct ThumbSettings {
     pub left: PhysicalKey,
     /// data-model.md §7 `Config.thumb.right`
     pub right: PhysicalKey,
+    /// 親指キーの単独打鍵を届けるか（specs/003-dedicated-thumb-shift の FR-001）
+    pub single_stroke: bool,
 }
 
 /// `[toggle]` の表。
@@ -95,6 +132,10 @@ pub struct JudgeConfig {
     pub left_thumb: PhysicalKey,
     /// 右の親指キー
     pub right_thumb: PhysicalKey,
+    /// 親指キーの単独打鍵を届けるか（`false` なら、単独打鍵と判定した親指キーは何も届けない）
+    pub thumb_single_stroke: bool,
+    /// 判定時間を過ぎても同時打鍵とみなす方式
+    pub unlimited: Unlimited,
 }
 
 impl Config {
@@ -105,6 +146,8 @@ impl Config {
             sequential_factor: self.judge.sequential_factor,
             left_thumb: self.thumb.left,
             right_thumb: self.thumb.right,
+            thumb_single_stroke: self.thumb.single_stroke,
+            unlimited: self.judge.unlimited,
         }
     }
 }
@@ -119,10 +162,12 @@ impl Default for Config {
             judge: JudgeSettings {
                 time_ms: 50,
                 sequential_factor: 1.86,
+                unlimited: Unlimited::Off,
             },
             thumb: ThumbSettings {
                 left: key("Muhenkan"),
                 right: key("Henkan"),
+                single_stroke: true,
             },
             toggle: ToggleSettings {
                 keys: vec![key("LeftCtrl"), key("RightCtrl"), key("F12")],
@@ -169,6 +214,7 @@ struct RawConfig {
 struct RawJudge {
     time_ms: Option<Spanned<i64>>,
     sequential_factor: Option<Spanned<f64>>,
+    unlimited: Option<Spanned<String>>,
 }
 
 #[derive(Deserialize)]
@@ -176,6 +222,7 @@ struct RawJudge {
 struct RawThumb {
     left: Option<Spanned<String>>,
     right: Option<Spanned<String>>,
+    single_stroke: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -221,6 +268,7 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
         ));
     }
 
+    let mut unlimited_span = 0..0;
     if let Some(judge) = raw.judge {
         if let Some(time) = judge.time_ms {
             let value = *time.get_ref();
@@ -242,9 +290,25 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
             }
             config.judge.sequential_factor = value;
         }
+        if let Some(unlimited) = judge.unlimited {
+            let Some(value) = Unlimited::from_name(unlimited.get_ref()) else {
+                return Err(at(
+                    unlimited.span(),
+                    format!(
+                        "judge.unlimited の「{}」は知らない値です（\"off\"、\"thumb_first\"、\"both\" のどれかにしてください）",
+                        unlimited.get_ref()
+                    ),
+                ));
+            };
+            unlimited_span = unlimited.span();
+            config.judge.unlimited = value;
+        }
     }
 
     if let Some(thumb) = raw.thumb {
+        if let Some(single_stroke) = thumb.single_stroke {
+            config.thumb.single_stroke = single_stroke;
+        }
         let mut right_span = None;
         for (field, slot, name) in [
             (thumb.left, &mut config.thumb.left, "thumb.left"),
@@ -269,6 +333,15 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
                 "thumb.left と thumb.right は別のキーにしてください".into(),
             ));
         }
+    }
+
+    // FR-004: 無限の方式は、単独打鍵を届けない設定のときだけ使える。
+    if config.judge.unlimited != Unlimited::Off && config.thumb.single_stroke {
+        return Err(at(
+            unlimited_span,
+            "judge.unlimited を \"off\" 以外にするには、thumb.single_stroke = false にしてください"
+                .into(),
+        ));
     }
 
     if let Some(toggle) = raw.toggle

@@ -8,7 +8,7 @@
 mod common;
 
 use common::{Expected, Input, parse_script};
-use morote_core::config::JudgeConfig;
+use morote_core::config::{JudgeConfig, Unlimited};
 use morote_core::judge::{Judge, Output};
 use morote_core::key::{KeyAction, KeyEvent, PhysicalKey};
 use morote_core::layout::nicola;
@@ -608,7 +608,19 @@ fn timer_before_deadline_does_nothing() {
 
 #[test]
 /// どんな打鍵の列でも、出力した押下には必ず解放が続き、押していないキーの解放は届けない。
+/// 003 の設定（単独打鍵を届けない、無限の方式）でも同じ（003 の SC-005）。
 fn every_output_press_is_released() {
+    for config in [
+        JudgeConfig::default(),
+        dedicated(Unlimited::Off),
+        dedicated(Unlimited::ThumbFirst),
+        dedicated(Unlimited::Both),
+    ] {
+        check_press_release_pairs(config);
+    }
+}
+
+fn check_press_release_pairs(config: JudgeConfig) {
     let names = [
         "C01",
         "C02",
@@ -631,7 +643,7 @@ fn every_output_press_is_released() {
         (seed >> 33) % n
     };
     for _ in 0..500 {
-        let mut judge = Judge::new(&JudgeConfig::default(), nicola(), Box::new(NoTrace));
+        let mut judge = Judge::new(&config, nicola(), Box::new(NoTrace));
         let mut out = Vec::new();
         let mut time = 0;
         let mut down: Vec<PhysicalKey> = Vec::new();
@@ -684,7 +696,7 @@ fn every_output_press_is_released() {
                 KeyAction::Release => {
                     assert!(
                         output_down.contains(&key),
-                        "押していないキーの解放: {key:?}\n{out:?}"
+                        "押していないキーの解放: {key:?}\n{config:?}\n{out:?}"
                     );
                     output_down.retain(|k| *k != key);
                 }
@@ -692,7 +704,7 @@ fn every_output_press_is_released() {
         }
         assert!(
             output_down.is_empty(),
-            "解放されていない: {output_down:?}\n{out:?}"
+            "解放されていない: {output_down:?}\n{config:?}\n{out:?}"
         );
     }
 }
@@ -763,5 +775,338 @@ fn same_input_always_gives_same_output() {
         run(&mut judge, time + 1_000_000),
         first,
         "続けて流した判定器"
+    );
+}
+
+// ---- 親指キーをシフト専用にする（specs/003-dedicated-thumb-shift）---------------------------
+
+/// 親指キーの単独打鍵を届けない設定。`unlimited` は無限の方式。
+fn dedicated(unlimited: Unlimited) -> JudgeConfig {
+    JudgeConfig {
+        thumb_single_stroke: false,
+        unlimited,
+        ..JudgeConfig::default()
+    }
+}
+
+#[test]
+/// 003 US1-1・2: 単独打鍵を届けない設定では、親指キーの単独打鍵は、すぐ離しても、期限が来ても、リピートしても何も届けない（SC-001）。
+fn dedicated_thumb_alone_sends_nothing() {
+    let config = dedicated(Unlimited::Off);
+    check_with(
+        config,
+        "
+        0    Press Muhenkan
+        30   Release Muhenkan
+        ",
+    );
+    check_with(
+        config,
+        "
+        0    Press Henkan
+        50   (期限)
+        80   Press Henkan                        （リピート）
+        90   Press Henkan
+        100  Release Henkan
+        ",
+    );
+}
+
+#[test]
+/// 003 FR-002: 別の親指キーの押下・3 打鍵の振り分け・修飾キーで単独打鍵と判定した親指キーも、何も届けない。
+fn dedicated_thumb_decided_single_by_other_rules_sends_nothing() {
+    let config = dedicated(Unlimited::Off);
+    check_with(
+        config,
+        "
+        0    Press Muhenkan
+        10   Press Henkan                        （先の親指キーは単独打鍵: 届けない）
+        20   Release Muhenkan
+        60   (期限)
+        70   Release Henkan
+        ",
+    );
+    check_with(
+        config,
+        "
+        0    Press Muhenkan
+        30   Press C01
+        40   Press Henkan    → Stroke(C01, right, Press)   （先の親指キーは単独打鍵: 届けない）
+        50   Release C01     → Stroke(C01, right, Release)
+        60   Release Muhenkan
+        70   Release Henkan
+        ",
+    );
+    check_with(
+        config,
+        "
+        0    Press Muhenkan
+        10   Press LeftShift → Pass(LeftShift, Press)
+        20   Release Muhenkan
+        30   Release LeftShift → Pass(LeftShift, Release)
+        ",
+    );
+}
+
+#[test]
+/// 003 US1-3・4: 同時打鍵は変わらない。無限にしない設定では、期限の後の文字キーは通常面（連続シフトなし）。
+fn dedicated_thumb_keeps_simultaneous_and_no_continuous_shift() {
+    check_with(
+        dedicated(Unlimited::Off),
+        "
+        0    Press C01
+        20   Press Muhenkan
+        40   (期限)          → Stroke(C01, left, Press)
+        60   Release C01     → Stroke(C01, left, Release)
+        80   Release Muhenkan
+        100  Press Muhenkan
+        150  (期限)
+        170  Press C01
+        220  (期限)          → Stroke(C01, normal, Press)
+        230  Release C01     → Stroke(C01, normal, Release)
+        240  Release Muhenkan
+        ",
+    );
+}
+
+#[test]
+/// 003 US1-5: 修飾キーを押しながら押した親指キーは、001 のとおり素通しで届く。
+fn dedicated_thumb_with_modifier_passes_through() {
+    check_with(
+        dedicated(Unlimited::Off),
+        "
+        0    Press LeftCtrl  → Pass(LeftCtrl, Press)
+        10   Press Henkan    → Pass(Henkan, Press)
+        20   Release Henkan  → Pass(Henkan, Release)
+        30   Release LeftCtrl → Pass(LeftCtrl, Release)
+        ",
+    );
+}
+
+#[test]
+/// 003 US2-1・2: 親指キーが先のとき無限: 押し続けている親指キーは、10 秒後に押した文字キーとも、続けて押した文字キーとも組む。
+/// 期限の後の文字キーは押した時点で確定する（SC-002）。親指キーを離した後は通常の判定に戻る。
+fn thumb_first_unlimited_shifts_every_char_while_held() {
+    check_with(
+        dedicated(Unlimited::ThumbFirst),
+        "
+        0      Press Muhenkan
+        50     (期限)                               （何も届けない）
+        10000  Press C01     → Stroke(C01, left, Press)
+        10050  Release C01   → Stroke(C01, left, Release)
+        10100  Press C02     → Stroke(C02, left, Press)
+        10120  Press C03     → Stroke(C03, left, Press)
+        10130  Release C02   → Stroke(C02, left, Release)
+        10140  Release C03   → Stroke(C03, left, Release)
+        10200  Release Muhenkan
+        10300  Press C01
+        10350  (期限)        → Stroke(C01, normal, Press)
+        10360  Release C01   → Stroke(C01, normal, Release)
+        ",
+    );
+}
+
+#[test]
+/// 003 US2-3: 連続シフトの文字キーはリピートし、親指キーを離した時点でリピートが止まる（001 の FR-010）。
+fn thumb_first_unlimited_repeat_stops_when_thumb_released() {
+    check_with(
+        dedicated(Unlimited::ThumbFirst),
+        "
+        0    Press Muhenkan
+        50   (期限)
+        100  Press C01       → Stroke(C01, left, Press)
+        600  Press C01       → Stroke(C01, left, Press)    （リピート）
+        650  Release Muhenkan
+        700  Press C01                                    （リピートの終了）
+        710  Release C01     → Stroke(C01, left, Release)
+        ",
+    );
+}
+
+#[test]
+/// 003 US2-4: 左右の親指キーを両方押しているときは、後から押したほうの面。後から押したほうを離すと、残ったほうの面。
+fn thumb_first_unlimited_uses_latest_held_thumb() {
+    check_with(
+        dedicated(Unlimited::ThumbFirst),
+        "
+        0    Press Muhenkan
+        50   (期限)
+        100  Press Henkan
+        150  (期限)
+        500  Press C08       → Stroke(C08, right, Press)
+        510  Release C08     → Stroke(C08, right, Release)
+        520  Release Henkan
+        600  Press C08       → Stroke(C08, left, Press)
+        610  Release C08     → Stroke(C08, left, Release)
+        620  Release Muhenkan
+        ",
+    );
+}
+
+#[test]
+/// 003 FR-005: 判定時間のうちは 001 の規則で組む相手を決め、その後も押している親指キーは後の文字キーとも組む。
+fn thumb_first_unlimited_keeps_nicola_rules_within_judge_time() {
+    let config = dedicated(Unlimited::ThumbFirst);
+    // C1 → M → C2 で t1 ≦ t3: M は C1 と組み、M をまだ押しているので C2 もその面になる
+    check_with(
+        config,
+        "
+        0    Press C01
+        10   Press Muhenkan
+        30   Press C02       → Stroke(C01, left, Press) Stroke(C02, left, Press)
+        40   Release C01     → Stroke(C01, left, Release)
+        50   Release C02     → Stroke(C02, left, Release)
+        60   Release Muhenkan
+        ",
+    );
+    // M → C は 001 と同じ期限で確定し、その後の文字キーも M の面
+    check_with(
+        config,
+        "
+        0    Press Muhenkan
+        10   Press C06
+        20   (期限)          → Stroke(C06, left, Press)
+        30   Release C06     → Stroke(C06, left, Release)
+        40   Press C07       → Stroke(C07, left, Press)
+        50   Release C07     → Stroke(C07, left, Release)
+        60   Release Muhenkan
+        ",
+    );
+}
+
+#[test]
+/// 003 US2-5: 親指キーが先のとき無限でも、文字キーが先で判定時間を過ぎたら 001 のとおり通常面で確定する。
+fn thumb_first_unlimited_char_first_uses_judge_time() {
+    check_with(
+        dedicated(Unlimited::ThumbFirst),
+        "
+        0    Press C01
+        50   (期限)          → Stroke(C01, normal, Press)
+        100  Press Muhenkan
+        150  (期限)
+        160  Release C01     → Stroke(C01, normal, Release)
+        170  Press C02       → Stroke(C02, left, Press)
+        180  Release C02     → Stroke(C02, left, Release)
+        190  Release Muhenkan
+        ",
+    );
+}
+
+#[test]
+/// 003 の Edge Cases: 親指キーを押したままの変換対象外のキー・修飾キーは素通し。修飾キーを離した後はまた連続シフトになる。
+fn thumb_first_unlimited_other_keys_pass_and_shift_resumes() {
+    check_with(
+        dedicated(Unlimited::ThumbFirst),
+        "
+        0    Press Muhenkan
+        50   (期限)
+        100  Press Enter     → Pass(Enter, Press)
+        110  Release Enter   → Pass(Enter, Release)
+        120  Press LeftShift → Pass(LeftShift, Press)
+        130  Press C01       → Pass(C01, Press)
+        140  Release C01     → Pass(C01, Release)
+        150  Release LeftShift → Pass(LeftShift, Release)
+        160  Press C01       → Stroke(C01, left, Press)
+        170  Release C01     → Stroke(C01, left, Release)
+        180  Release Muhenkan
+        ",
+    );
+}
+
+#[test]
+/// 003 US3-1: どちらが先でも無限: 文字キーの判定待ちに期限はなく、10 秒後に押した親指キーと組む（SC-003）。
+fn both_unlimited_char_waits_for_thumb_without_deadline() {
+    let mut judge = Judge::new(&dedicated(Unlimited::Both), nicola(), Box::new(NoTrace));
+    let mut out = Vec::new();
+    let c01 = PhysicalKey::from_name("C01").unwrap();
+    judge.on_event(
+        KeyEvent {
+            key: c01,
+            action: KeyAction::Press,
+            time: 0,
+        },
+        &mut out,
+    );
+    assert_eq!(judge.next_deadline(), None);
+    judge.on_timer(u64::MAX, &mut out);
+    assert!(out.is_empty());
+
+    check_with(
+        dedicated(Unlimited::Both),
+        "
+        0      Press C01
+        10000  Press Muhenkan → Stroke(C01, left, Press)
+        10010  Release C01   → Stroke(C01, left, Release)
+        10020  Press C02     → Stroke(C02, left, Press)   （親指キーを押したまま: 連続シフト）
+        10030  Release C02   → Stroke(C02, left, Release)
+        10040  Release Muhenkan
+        ",
+    );
+}
+
+#[test]
+/// 003 US3-2〜4: 単独打鍵の文字は、離したとき、または次の文字キーを押したときに確定し、リピートしない。
+fn both_unlimited_single_char_confirms_on_release_or_next_key() {
+    let config = dedicated(Unlimited::Both);
+    check_with(
+        config,
+        "
+        0     Press C01
+        500   Press C01                           （判定待ちのリピートは届けない）
+        1000  Press C01
+        1500  Release C01    → Stroke(C01, normal, Press) Stroke(C01, normal, Release)
+        ",
+    );
+    check_with(
+        config,
+        "
+        0    Press C01
+        500  Press C02       → Stroke(C01, normal, Press)
+        510  Release C01     → Stroke(C01, normal, Release)
+        520  Release C02     → Stroke(C02, normal, Press) Stroke(C02, normal, Release)
+        ",
+    );
+}
+
+#[test]
+/// 003 US3-5: どちらが先でも無限でも、判定時間のうちは 001 の規則（逐次打鍵の判定）で決める。
+fn both_unlimited_keeps_overlap_rule_within_judge_time() {
+    check_with(
+        dedicated(Unlimited::Both),
+        "
+        0    Press C01
+        40   Press Muhenkan                      （t1 = 40）
+        45   Release C01     → Stroke(C01, normal, Press) Stroke(C01, normal, Release)   （t2 = 5: 逐次打鍵）
+        90   (期限)                              （親指キーは単独打鍵: 届けない）
+        100  Press C02       → Stroke(C02, left, Press)
+        110  Release C02     → Stroke(C02, left, Release)
+        120  Release Muhenkan
+        ",
+    );
+}
+
+#[test]
+/// 003 Edge Cases: どちらが先でも無限の判定待ちの文字キーは、`flush`（切替・終了・設定の反映）で通常面に確定する。
+fn both_unlimited_flush_confirms_pending_char() {
+    let layout = nicola();
+    let mut judge = Judge::new(&dedicated(Unlimited::Both), layout, Box::new(NoTrace));
+    let mut out = Vec::new();
+    let c01 = PhysicalKey::from_name("C01").unwrap();
+    judge.on_event(
+        KeyEvent {
+            key: c01,
+            action: KeyAction::Press,
+            time: 0,
+        },
+        &mut out,
+    );
+    judge.flush(&mut out);
+    assert_eq!(
+        out,
+        vec![Output::Stroke {
+            key: c01,
+            face: layout.normal_face(),
+            action: KeyAction::Press
+        }]
     );
 }

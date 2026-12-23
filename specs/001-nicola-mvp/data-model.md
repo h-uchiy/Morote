@@ -80,6 +80,7 @@ t1・t2 の定義は FR-005 と同じである。T は判定時間。
 - 確定したキーの解放は、確定より後に来たら、その時点で出力する（文字キーは `Stroke` の `Release`、単独打鍵の親指キーは `Pass`）。
   確定より前に来た解放は、確定の直後に続けて出力する。`consumed` の親指キーの解放は出力しない。
 - **連続シフトなし（FR-007）**: 親指キーを押し続けていても、その押下からの判定を終えた後に押された文字キーは「C 待ち」から始まる。
+  003 の設定（`judge.unlimited`、`thumb.single_stroke`）で変えたときの規則は 003 の [plan.md](../003-dedicated-thumb-shift/plan.md) の「判定」 にある。
 - **リピート（FR-010、参考 7）**:
   - 判定待ちのキーのリピートは無視する。
   - 確定後のリピートは、確定したときの面で `Stroke` の `Press` として繰り返す。
@@ -119,6 +120,8 @@ t1・t2 の定義は FR-005 と同じである。T は判定時間。
 | `thumb.left`、`thumb.right` | 物理キー名 | `Muhenkan`、`Henkan` | 文字キーでないこと、左右が異なること |
 | `toggle.keys` | 物理キー名の配列 | `["LeftCtrl", "RightCtrl", "F12"]` | 2〜4 個。重複がないこと。緊急脱出のキー操作（`LeftCtrl`・`RightCtrl`・`Esc`）と重ならないこと（緊急脱出のキーをすべて含まず、緊急脱出のキーの一部だけでもないこと。FR-023） |
 | `log.debug` | 真偽値 | `false` | — 。`true` で判定の状態遷移を記録する（FR-026） |
+| `judge.unlimited` | 文字列 | `"off"` | `"off"`・`"thumb_first"`・`"both"`。`"off"` 以外は `thumb.single_stroke = false` のときだけ（[003](../003-dedicated-thumb-shift/plan.md)） |
+| `thumb.single_stroke` | 真偽値 | `true` | — 。`false` で親指キーの単独打鍵を届けない（[003](../003-dedicated-thumb-shift/plan.md)） |
 
 - 緊急脱出のキー操作（`LeftCtrl + RightCtrl + Esc`）は設定に含めない（FR-024）。
 - 誤りがあれば、直前の有効な設定を保ったまま、誤りの行番号と内容をログに記録する（FR-021）。

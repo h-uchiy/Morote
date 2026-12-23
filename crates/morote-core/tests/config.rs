@@ -1,6 +1,6 @@
 //! 設定の解析のテスト（tasks.md T054、contracts/config-file.md の「規則」、data-model.md §7、FR-021）。
 
-use morote_core::config::{Config, ConfigError, DEFAULT_CONFIG_TOML, parse_config};
+use morote_core::config::{Config, ConfigError, DEFAULT_CONFIG_TOML, Unlimited, parse_config};
 use morote_core::key::PhysicalKey;
 
 fn key(name: &str) -> PhysicalKey {
@@ -164,4 +164,61 @@ fn syntax_errors_have_positions() {
     let e = error("[judge]\ntime_ms = 80.5");
     assert_eq!(e.line, 3);
     assert_eq!(e.to_string(), format!("3 行 11 列: {}", e.message));
+}
+
+// ---- 親指キーをシフト専用にする（specs/003-dedicated-thumb-shift、T001）------------------------
+
+#[test]
+/// 単独打鍵を届けるか（thumb.single_stroke）は真偽値で、既定は届ける。
+fn thumb_single_stroke_is_boolean_and_defaults_to_true() {
+    assert!(Config::default().thumb.single_stroke);
+    assert!(parse("").unwrap().thumb.single_stroke);
+    assert!(
+        !parse("[thumb]\nsingle_stroke = false")
+            .unwrap()
+            .thumb
+            .single_stroke
+    );
+    let e = error("[thumb]\nsingle_stroke = \"no\"");
+    assert_eq!(e.line, 3);
+}
+
+#[test]
+/// 無限の方式（judge.unlimited）は "off"・"thumb_first"・"both" のどれかで、既定は "off"。
+fn judge_unlimited_values() {
+    assert_eq!(Config::default().judge.unlimited, Unlimited::Off);
+    for (text, value) in [
+        ("off", Unlimited::Off),
+        ("thumb_first", Unlimited::ThumbFirst),
+        ("both", Unlimited::Both),
+    ] {
+        let config = parse(&format!(
+            "[judge]\nunlimited = \"{text}\"\n[thumb]\nsingle_stroke = false"
+        ))
+        .unwrap();
+        assert_eq!(config.judge.unlimited, value, "{text}");
+        let judge = config.judge_config();
+        assert_eq!(judge.unlimited, value);
+        assert!(!judge.thumb_single_stroke);
+    }
+    let e = error("[judge]\nunlimited = \"forever\"\n[thumb]\nsingle_stroke = false");
+    assert_eq!((e.line, e.column), (3, 13));
+    assert!(e.message.contains("forever"), "{e}");
+    let e = error("[judge]\nunlimited = true");
+    assert_eq!(e.line, 3);
+}
+
+#[test]
+/// "off" 以外の方式は、単独打鍵を届けない設定のときだけ使える（FR-004）。誤りは judge.unlimited の位置を指す。
+fn judge_unlimited_requires_no_single_stroke() {
+    for body in [
+        "[judge]\nunlimited = \"thumb_first\"",
+        "[judge]\nunlimited = \"both\"\n[thumb]\nsingle_stroke = true",
+    ] {
+        let e = error(body);
+        assert_eq!((e.line, e.column), (3, 13), "{body}");
+        assert!(e.message.contains("single_stroke = false"), "{e}");
+    }
+    // "off" はどちらでもよい
+    assert!(parse("[judge]\nunlimited = \"off\"").is_ok());
 }
