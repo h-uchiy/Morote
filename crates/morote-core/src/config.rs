@@ -25,11 +25,13 @@ time_ms = 50
 # 逐次打鍵の判定の係数 n（NICOLA 規格書 本文 5.5.2）。1.0〜10.0。
 # 文字キー → 親指キー → 文字キーの解放 の順のとき、t1 > t2 × n なら逐次打鍵とする。
 sequential_factor = 1.86
-# 判定時間を過ぎても同時打鍵とみなす方式。thumb.single_stroke = false のときだけ "off" 以外にできる。
+# 判定時間を過ぎても同時打鍵とみなす方式。
 #   "off"         : NICOLA 規格書どおり。
 #   "thumb_first" : 親指キーを押している間は、後から押した文字キーをすべてシフト面にする。
-#   "both"        : さらに、文字キーを押している間に押した親指キーとも、何秒たっていても組む。
+#                   thumb.single_stroke = false のときだけ使える。
+#   "char_first"  : 文字キーを押している間に押した親指キーと、何秒たっていても組む。
 #                   単独打鍵の文字は、文字キーを離すか次のキーを押したときに入力され、リピートしない。
+#   "both"        : "thumb_first" と "char_first" の両方。thumb.single_stroke = false のときだけ使える。
 unlimited = "off"
 
 [thumb]
@@ -80,7 +82,9 @@ pub enum Unlimited {
     Off,
     /// 親指キーが先のとき無限: 押し続けている親指キーを、後から押した文字キーとも組ませる（連続シフト）
     ThumbFirst,
-    /// どちらが先でも無限: 上に加えて、文字キーの判定待ちに期限を設けない
+    /// 文字キーが先のとき無限: 文字キーの判定待ちに期限を設けない
+    CharFirst,
+    /// どちらが先でも無限: `ThumbFirst` と `CharFirst` の両方
     Both,
 }
 
@@ -90,9 +94,20 @@ impl Unlimited {
         match name {
             "off" => Some(Self::Off),
             "thumb_first" => Some(Self::ThumbFirst),
+            "char_first" => Some(Self::CharFirst),
             "both" => Some(Self::Both),
             _ => None,
         }
+    }
+
+    /// 親指キーが先のとき無限か（連続シフトを使うか）。
+    pub fn thumb_first(self) -> bool {
+        matches!(self, Self::ThumbFirst | Self::Both)
+    }
+
+    /// 文字キーが先のとき無限か（文字キーの判定待ちに期限を設けないか）。
+    pub fn char_first(self) -> bool {
+        matches!(self, Self::CharFirst | Self::Both)
     }
 }
 
@@ -295,7 +310,7 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
                 return Err(at(
                     unlimited.span(),
                     format!(
-                        "judge.unlimited の「{}」は知らない値です（\"off\"、\"thumb_first\"、\"both\" のどれかにしてください）",
+                        "judge.unlimited の「{}」は知らない値です（\"off\"、\"thumb_first\"、\"char_first\"、\"both\" のどれかにしてください）",
                         unlimited.get_ref()
                     ),
                 ));
@@ -335,12 +350,12 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
         }
     }
 
-    // FR-004: 無限の方式は、単独打鍵を届けない設定のときだけ使える。
-    if config.judge.unlimited != Unlimited::Off && config.thumb.single_stroke {
+    // FR-004: 親指キーが先のときを無限にする方式は、単独打鍵を届けない設定のときだけ使える
+    // （単独打鍵を届けると、変換・無変換をいつ届けるかが決まらないため）。
+    if config.judge.unlimited.thumb_first() && config.thumb.single_stroke {
         return Err(at(
             unlimited_span,
-            "judge.unlimited を \"off\" 以外にするには、thumb.single_stroke = false にしてください"
-                .into(),
+            "judge.unlimited を \"thumb_first\" か \"both\" にするには、thumb.single_stroke = false にしてください".into(),
         ));
     }
 

@@ -120,7 +120,7 @@ t1・t2 の定義は FR-005 と同じである。T は判定時間。
 | `thumb.left`、`thumb.right` | 物理キー名 | `Muhenkan`、`Henkan` | 文字キーでないこと、左右が異なること |
 | `toggle.keys` | 物理キー名の配列 | `["LeftCtrl", "RightCtrl", "F12"]` | 2〜4 個。重複がないこと。緊急脱出のキー操作（`LeftCtrl`・`RightCtrl`・`Esc`）と重ならないこと（緊急脱出のキーをすべて含まず、緊急脱出のキーの一部だけでもないこと。FR-023） |
 | `log.debug` | 真偽値 | `false` | — 。`true` で判定の状態遷移を記録する（FR-026） |
-| `judge.unlimited` | 文字列 | `"off"` | `"off"`・`"thumb_first"`・`"both"`。`"off"` 以外は `thumb.single_stroke = false` のときだけ（[003](../003-dedicated-thumb-shift/plan.md)） |
+| `judge.unlimited` | 文字列 | `"off"` | `"off"`・`"thumb_first"`・`"char_first"`・`"both"`。`"thumb_first"`・`"both"` は `thumb.single_stroke = false` のときだけ（[003](../003-dedicated-thumb-shift/plan.md)） |
 | `thumb.single_stroke` | 真偽値 | `true` | — 。`false` で親指キーの単独打鍵を届けない（[003](../003-dedicated-thumb-shift/plan.md)） |
 
 - 緊急脱出のキー操作（`LeftCtrl + RightCtrl + Esc`）は設定に含めない（FR-024）。

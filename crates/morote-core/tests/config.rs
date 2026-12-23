@@ -184,12 +184,13 @@ fn thumb_single_stroke_is_boolean_and_defaults_to_true() {
 }
 
 #[test]
-/// 無限の方式（judge.unlimited）は "off"・"thumb_first"・"both" のどれかで、既定は "off"。
+/// 無限の方式（judge.unlimited）は "off"・"thumb_first"・"char_first"・"both" のどれかで、既定は "off"。
 fn judge_unlimited_values() {
     assert_eq!(Config::default().judge.unlimited, Unlimited::Off);
     for (text, value) in [
         ("off", Unlimited::Off),
         ("thumb_first", Unlimited::ThumbFirst),
+        ("char_first", Unlimited::CharFirst),
         ("both", Unlimited::Both),
     ] {
         let config = parse(&format!(
@@ -209,7 +210,7 @@ fn judge_unlimited_values() {
 }
 
 #[test]
-/// "off" 以外の方式は、単独打鍵を届けない設定のときだけ使える（FR-004）。誤りは judge.unlimited の位置を指す。
+/// "thumb_first" と "both" は、単独打鍵を届けない設定のときだけ使える（FR-004）。誤りは judge.unlimited の位置を指す。
 fn judge_unlimited_requires_no_single_stroke() {
     for body in [
         "[judge]\nunlimited = \"thumb_first\"",
@@ -219,6 +220,9 @@ fn judge_unlimited_requires_no_single_stroke() {
         assert_eq!((e.line, e.column), (3, 13), "{body}");
         assert!(e.message.contains("single_stroke = false"), "{e}");
     }
-    // "off" はどちらでもよい
+    // "off" と "char_first" は、単独打鍵を届ける設定でも使える（親指キーの判定待ちには期限が残るため）
     assert!(parse("[judge]\nunlimited = \"off\"").is_ok());
+    let config = parse("[judge]\nunlimited = \"char_first\"").unwrap();
+    assert_eq!(config.judge.unlimited, Unlimited::CharFirst);
+    assert!(config.thumb.single_stroke);
 }

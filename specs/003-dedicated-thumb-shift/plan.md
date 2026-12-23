@@ -5,7 +5,7 @@
 ## Summary
 
 設定ファイルに 2 つの項目を足す。`thumb.single_stroke`（親指キーの単独打鍵を届けるか。既定 `true`）と、
-`judge.unlimited`（判定時間を過ぎても同時打鍵とみなす方式。`"off"`・`"thumb_first"`・`"both"`。既定 `"off"`）である。
+`judge.unlimited`（判定時間を過ぎても同時打鍵とみなす方式。`"off"`・`"thumb_first"`・`"char_first"`・`"both"`。既定 `"off"`）である。
 変わるのはエンジン（`morote-core` の `config` と `judge`）だけで、常駐部・レイアウト DLL・アイコン版は変えない。
 判定時間そのものは無限にせず、判定時間のうちは NICOLA の規則で判定し、その後の扱いだけを方式で変える（spec.md の Assumptions）。
 
@@ -49,10 +49,10 @@
 | 項目 | 型 | 既定値 | 検証 |
 |---|---|---|---|
 | `thumb.single_stroke` | 真偽値 | `true` | — 。`false` で親指キーの単独打鍵を届けない（FR-001、FR-002） |
-| `judge.unlimited` | 文字列 | `"off"` | `"off"`・`"thumb_first"`・`"both"` のどれか。`"off"` 以外は `thumb.single_stroke = false` のときだけ（FR-003、FR-004） |
+| `judge.unlimited` | 文字列 | `"off"` | `"off"`・`"thumb_first"`・`"char_first"`・`"both"` のどれか。`"thumb_first"`・`"both"` は `thumb.single_stroke = false` のときだけ（FR-003、FR-004） |
 
 - 組み合わせの誤りは `judge.unlimited` の位置を指して報告する。
-- エンジンの `JudgeConfig` に `thumb_single_stroke: bool` と `unlimited: Unlimited`（`Off`・`ThumbFirst`・`Both`）を足す。
+- エンジンの `JudgeConfig` に `thumb_single_stroke: bool` と `unlimited: Unlimited`（`Off`・`ThumbFirst`・`CharFirst`・`Both`）を足す。
 
 ### 判定（001 の data-model.md §5 の表に足す規則）
 
@@ -66,7 +66,7 @@
    `consumed` の親指キーが 2 つあれば、後から押したほう（`held` で後ろにあるほう）にする。
    `consumed` になるのは、同時打鍵に使った親指キーと、単独打鍵を届けない設定で単独打鍵と判定した親指キーである。
    したがって、親指キーを押してから判定時間を過ぎると、親指キーは（何も届けずに）`consumed` になり、その後の文字キーはすべて連続シフトになる。
-3. **文字キーが先の無期限**（`unlimited = Both`）: 「C 待ち」の期限をなくす（`next_deadline` は `None`）。
+3. **文字キーが先の無期限**（`unlimited` が `CharFirst` か `Both`）: 「C 待ち」の期限をなくす（`next_deadline` は `None`）。
    「C 待ち」で親指キー M を押したとき、t1 = M − C ≦ T なら 001 のとおり「C→M 待ち」へ。t1 > T なら C をすぐ M の面で確定し（規則 = 連続シフト）、M を `consumed` にする。
    「C 待ち」の文字キーのリピートは、001 のとおり無視する（リピートなし）。
 

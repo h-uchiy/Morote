@@ -44,3 +44,9 @@ description: "親指キーをシフト専用にする の作業項目"
 - [x] T012 [P] docs/install.md の設定の表に 2 項目を足し、親指キーをシフト専用にする手順（IME で変換・無変換を割り当てる例）を書く
 - [x] T013 `cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace` を通す
 - [ ] T014 quickstart.md のシナリオ 1〜12 を実機で行い、specs/003-dedicated-thumb-shift/checklists/manual-results.md に記録する
+
+## Phase 6: 文字キーが先のときだけ無限（2026-12-24 に追加。spec.md の Clarifications）
+
+- [x] T015 [US3] tests/config.rs と tests/judge_table.rs に `"char_first"` のテストを書く: 単独打鍵を届ける設定でも誤りにならない、文字キーの判定待ちに期限がない、10 秒後の親指キーと組み変換・無変換は届かない、親指キーが先は 001 のまま（単独打鍵は届く、連続シフトなし）、押下と解放の対の乱数のテストに `CharFirst` の 2 つの設定を足す
+- [x] T016 [US3] config.rs に `Unlimited::CharFirst` と `thumb_first()`・`char_first()` を足し、組み合わせの検証を「`thumb_first` か `both` のときだけ `single_stroke = false` が要る」に改める。judge.rs の条件を `thumb_first()`・`char_first()` で書き直して T015 を通す
+- [x] T017 [P] 001 の data-model.md §7・contracts/config-file.md、docs/install.md、quickstart.md（シナリオ 10a）を直す

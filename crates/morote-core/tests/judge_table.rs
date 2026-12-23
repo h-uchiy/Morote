@@ -614,7 +614,9 @@ fn every_output_press_is_released() {
         JudgeConfig::default(),
         dedicated(Unlimited::Off),
         dedicated(Unlimited::ThumbFirst),
+        dedicated(Unlimited::CharFirst),
         dedicated(Unlimited::Both),
+        char_first_with_single_stroke(),
     ] {
         check_press_release_pairs(config);
     }
@@ -1108,5 +1110,71 @@ fn both_unlimited_flush_confirms_pending_char() {
             face: layout.normal_face(),
             action: KeyAction::Press
         }]
+    );
+}
+
+/// 文字キーが先のときだけ無限にし、親指キーの単独打鍵は届ける設定。
+fn char_first_with_single_stroke() -> JudgeConfig {
+    JudgeConfig {
+        unlimited: Unlimited::CharFirst,
+        ..JudgeConfig::default()
+    }
+}
+
+#[test]
+/// 003 US3-7: 文字キーが先のとき無限: 単独打鍵を届ける設定でも、文字キーの判定待ちに期限はなく、10 秒後の親指キーと組む。
+/// 同時打鍵に使った親指キーは、変換・無変換を届けない。
+fn char_first_unlimited_pairs_late_thumb_even_with_single_stroke() {
+    let config = char_first_with_single_stroke();
+    let mut judge = Judge::new(&config, nicola(), Box::new(NoTrace));
+    let mut out = Vec::new();
+    judge.on_event(
+        KeyEvent {
+            key: PhysicalKey::from_name("C01").unwrap(),
+            action: KeyAction::Press,
+            time: 0,
+        },
+        &mut out,
+    );
+    assert_eq!(judge.next_deadline(), None);
+
+    check_with(
+        config,
+        "
+        0      Press C01
+        500    Press C01                          （判定待ちのリピートは届けない）
+        10000  Press Muhenkan → Stroke(C01, left, Press)
+        10010  Release C01   → Stroke(C01, left, Release)
+        10020  Release Muhenkan
+        ",
+    );
+}
+
+#[test]
+/// 003 US3-8・9: 文字キーが先のとき無限でも、親指キーが先のときは 001 のまま: 単独打鍵は変換・無変換を届け、連続シフトはない。
+/// 期限の後の文字キーは、離したときに通常面で確定する。
+fn char_first_unlimited_keeps_thumb_first_as_mvp() {
+    check_with(
+        char_first_with_single_stroke(),
+        "
+        0    Press Henkan
+        30   Release Henkan  → Pass(Henkan, Press) Pass(Henkan, Release)
+        100  Press Muhenkan
+        150  (期限)          → Pass(Muhenkan, Press)
+        170  Press C01                            （連続シフトなし: 文字キーの判定待ち。期限なし）
+        900  Release C01     → Stroke(C01, normal, Press) Stroke(C01, normal, Release)
+        950  Release Muhenkan → Pass(Muhenkan, Release)
+        ",
+    );
+    // 親指キー → 文字キーを判定時間のうちに押せば、001 と同じく同時打鍵
+    check_with(
+        char_first_with_single_stroke(),
+        "
+        0    Press Muhenkan
+        10   Press C06
+        20   (期限)          → Stroke(C06, left, Press)
+        30   Release C06     → Stroke(C06, left, Release)
+        40   Release Muhenkan
+        ",
     );
 }

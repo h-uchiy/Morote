@@ -161,8 +161,8 @@ impl Judge {
     pub fn next_deadline(&self) -> Option<Timestamp> {
         match self.pending {
             Pending::Idle => None,
-            // 003 の plan.md「判定」の 3: どちらが先でも無限なら、文字キーの判定待ちに期限はない。
-            Pending::Char { .. } if self.unlimited == Unlimited::Both => None,
+            // 003 の plan.md「判定」の 3: 文字キーが先のとき無限なら、文字キーの判定待ちに期限はない。
+            Pending::Char { .. } if self.unlimited.char_first() => None,
             Pending::Char { tc, .. } => Some(tc + self.time_us),
             Pending::CharThumb { tc, tm, .. } => Some(tm + (tm - tc)),
             Pending::Thumb { tm, .. } => Some(tm + self.time_us),
@@ -227,7 +227,7 @@ impl Judge {
                     self.wait_thumb(key, t, face);
                 }
                 Pending::Char { c, tc } if t - tc > self.time_us => {
-                    // 判定時間を過ぎて C 待ちが残っているのは、どちらが先でも無限のときだけ（003 の FR-007）。
+                    // 判定時間を過ぎて C 待ちが残っているのは、文字キーが先のとき無限のときだけ（003 の FR-007）。
                     self.confirm_char_with(
                         c,
                         face,
@@ -520,7 +520,7 @@ impl Judge {
     /// 連続シフトに使う親指キーとその面。無限の方式で、判定を終えて押し続けている親指キー（`Consumed`）のうち、
     /// 後から押したほう（`held` で後ろにあるほう）。
     fn shifting_thumb(&self) -> Option<(PhysicalKey, FaceId)> {
-        if self.unlimited == Unlimited::Off {
+        if !self.unlimited.thumb_first() {
             return None;
         }
         self.held.iter().rev().find_map(|&(key, held)| match held {
