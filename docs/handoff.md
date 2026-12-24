@@ -20,7 +20,7 @@
 - 003 の仕様: `specs/003-dedicated-thumb-shift/`（親指キーをシフト専用にする。設定 `thumb.single_stroke` と `judge.unlimited`）。
   2026-12-24 に specify → clarify → plan → tasks → implement。変更はエンジン（`morote-core` の config・judge・trace）だけ。
   **残りは実機での確認**: T014（quickstart.md のシナリオ 1〜12）。
-- 配布: GitHub の Releases に v0.1.0-alpha.2 をプレリリースとして公開した（`morotew.exe` を含む）。
+- 配布: GitHub の Releases に v0.1.0-alpha.3 をプレリリースとして公開した（2026-12-24。`morotew.exe` と 003 の設定を含む）。
   タグを push するとリリース用のワークフローが下書きを作る（docs/versioning.md）。
 - Spec Kit のスクリプトは Python 版（`.specify/scripts/python/`）。Windows では `python` で実行できる。
 
