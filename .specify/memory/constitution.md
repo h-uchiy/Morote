@@ -1,10 +1,15 @@
 <!--
 Sync Impact Report
-- Version change: 2.0.2 → 2.0.3（PATCH: 文言の明確化。原則の内容は変えていない）
-- Modified principles: なし
-- 変更点: 技術的制約の interception.dll の扱いを「静的リンクしない。同梱する場合は…、同梱しない場合は入手の手順を案内する」に改めた。
-  配布物に Interception を同梱しないと決めた（docs/versioning.md）ことと、「同梱する（MUST）」の文言が食い違っていたため
-  （specs/002-tray-resident の /speckit-analyze の指摘 D1）
+- Version change: 2.0.3 → 2.1.0（MINOR: 技術的制約の「キー入力の取得・注入」を、特定の方式に依存しない形に改めた）
+- Modified principles: I（理由の「ドライバレベルで」を「OS とアプリの間で」に。原則の内容は変えていない）
+- 変更点:
+  - 技術的制約: 「Interception ドライバを使用し、ドライバレベルで動作する」を、「特定の方式に依存せず、常駐部の入出力の方式
+    （`InputBackend`）を差し替えて対応する。対応する方式は仕様で定める」に改めた。
+    Interception のドライバには、キーボードの抜き差し（Bluetooth キーボードの再接続で頻発）を繰り返すと、再起動するまで
+    キーボードが使えなくなる（ログオンもできなくなる）不具合があり、Interception を使わない方式（キーフック型など）を足すため
+    （specs/001-nicola-mvp/research.md R-14・R-15）。
+  - 技術的制約: 常駐部の「Interception 依存部と分ける」を「入出力の方式と分ける」に、Interception のライセンスの条件を「Interception を使う方式では」に改めた。
+  - 開発ワークフロー: 手動検証手順を伴う Windows 固有部分を「入出力の方式、レイアウト DLL など」に広げた。
 - Added sections: なし
 - Removed sections: なし
 - Templates: .specify/templates/*.md は該当の文言を参照していないため変更不要
@@ -28,7 +33,7 @@ Morote は Windows 11 上で動作する、同時打鍵（親指シフト系）�
 - キーの押下・解放は必ず対になって OS に届けられなければならない（MUST）。
   押されたまま（stuck key）の状態を残してはならない。
 
-理由: ドライバレベルでキー入力を横取りするため、不具合がそのまま「キーボードが
+理由: OS とアプリの間でキー入力を横取りするため、不具合がそのまま「キーボードが
 使えない」事態に直結する。安全性は機能より優先する。
 
 ### II. 変換エンジンは純粋で、プラットフォームから独立する（Pure Core）
@@ -113,11 +118,13 @@ Morote は Windows 11 上で動作する、同時打鍵（親指シフト系）�
 ## 技術的制約
 
 - 対象 OS: Windows 11（x64）。
-- キー入力の取得・注入: Interception ドライバを使用し、ドライバレベルで動作する。
-- 常駐部: Rust（stable）。エンジンはクレートとして分離し、Interception 依存部と分ける。
+- キー入力の取得・注入: 特定の方式に依存しない。方式は常駐部の入出力の方式（`InputBackend` の実装）として差し替えられるようにし、
+  どの方式に対応するか、どれを既定にするかは仕様で定める（MUST）。どの方式も原則 I を満たさなければならない（MUST）。
+  モードずれを防ぐため、どの方式でも文字への変換は独自のキーボードレイアウトに任せ、常駐部は入力モードを判定・推測しない（MUST）。
+- 常駐部: Rust（stable）。エンジンはクレートとして分離し、入出力の方式と分ける。
 - GUI: WinUI 3。設定ファイルを読み書きする独立したアプリケーションとする。
 - ライセンス: 本ソフトウェアのライセンスは MIT とする（リポジトリ直下の `LICENSE`）。
-  - Interception（非商用はライブラリが LGPL-3.0、商用は別途有償ライセンス）の条件に従わなければならない（MUST）:
+  - Interception を使う方式では、Interception（非商用はライブラリが LGPL-3.0、商用は別途有償ライセンス）の条件に従わなければならない（MUST）:
     - Interception ドライバとの通信は、`interception.dll` とその API のみで行う（MUST）。
       ドライバとの通信を自前で実装してはならない（MUST NOT）。非商用でドライバ・インストーラーを
       再配布できる条件がこれであるため。
@@ -140,7 +147,7 @@ Morote は Windows 11 上で動作する、同時打鍵（親指シフト系）�
 - `main` は CI（Linux 上のエンジン単体テスト、`cargo fmt --check`、`cargo clippy -D warnings`）が
   通過する状態を保たなければならない（MUST）。push 前に同じ検査をローカルで実行し、
   push 後に CI が失敗した場合は、ほかの作業より先に修正する。
-- Windows 固有部分（Interception 連携）は、手動検証手順（quickstart.md）を伴わなければならない。
+- Windows 固有部分（入出力の方式、レイアウト DLL など）は、手動検証手順（quickstart.md）を伴わなければならない。
 
 ## Governance
 
@@ -151,4 +158,4 @@ Morote は Windows 11 上で動作する、同時打鍵（親指シフト系）�
 - バージョニング: 原則の削除・再定義は MAJOR、原則・節の追加や大幅な拡張は MINOR、
   文言の明確化は PATCH とする。
 
-**Version**: 2.0.3 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-21
+**Version**: 2.1.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-24
