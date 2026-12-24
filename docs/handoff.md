@@ -21,7 +21,7 @@
   2026-12-24 に specify → clarify → plan → tasks → implement。変更はエンジン（`morote-core` の config・judge・trace）だけ。
   v0.1.0-alpha.3 の `judge.unlimited`（連続シフト）は「おこ」→「おご」の誤判定のため削除した（spec.md の Clarifications）。
   **残りは実機での確認**: T014（quickstart.md のシナリオ 1〜12）。
-- 配布: GitHub の Releases に v0.1.0-alpha.3 をプレリリースとして公開した（2026-12-24。`morotew.exe` と 003 の設定を含む）。
+- 配布: GitHub の Releases に v0.1.0-alpha.4 をプレリリースとして公開した（2026-12-24。`morotew.exe` と 003 の設定 `thumb.single_stroke`・`judge.repeat` を含む）。
   タグを push するとリリース用のワークフローが下書きを作る（docs/versioning.md）。
 - Spec Kit のスクリプトは Python 版（`.specify/scripts/python/`）。Windows では `python` で実行できる。
 
