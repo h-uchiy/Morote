@@ -58,6 +58,8 @@ fn run(
     sender: &Sender<Config>,
     on_error: &ErrorHandler,
 ) {
+    // 動いている入出力の方式。動いている間は変えない（specs/004-keyboard-hook の FR-008）
+    let running = last.input;
     let name = path.file_name().map(|n| n.to_string_lossy().to_lowercase());
     let concerns = |event: &notify::Event| {
         event
@@ -91,6 +93,11 @@ fn run(
         match result {
             Ok(config) if config == last => {}
             Ok(config) => {
+                if config.input != last.input && config.input != running {
+                    tracing::info!(
+                        "入出力の方式（input.method）の変更は、Morote を起動し直すと反映されます"
+                    );
+                }
                 tracing::info!("設定を反映しました");
                 last = config.clone();
                 if sender.send(config).is_err() {

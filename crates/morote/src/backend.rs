@@ -1,8 +1,8 @@
 //! 入出力の方式のトレイト（tasks.md T035、research.md R-14）。
 //!
-//! キー入力を受け取って送り返す方式（MVP は Interception 版だけ）を、常駐部の中で差し替えられるようにする。
+//! キー入力を受け取って送り返す方式（Interception 版と、キーボードフック版。specs/004-keyboard-hook）を、常駐部の中で差し替えられるようにする。
 //! 方式は自分のイベントループを持ち、受け取ったキーを `Session` に渡し、返ってきた `RawStroke` を送る。
-//! ループの形は方式ごとに違う（Interception 版は「期限まで待って受け取る」、将来のキーフック型は「OS から呼ばれる」）ので、
+//! ループの形は方式ごとに違う（Interception 版は「期限まで待って受け取る」、キーボードフック版は「OS から呼ばれる」）ので、
 //! トレイトは受信の 1 回ごとではなく、ループ全体（`run`）を単位にする。
 //! 方式の型（Interception のデバイス番号やストロークなど）は、このトレイトの外に出さない。
 
@@ -99,8 +99,8 @@ pub struct RunContext<'a> {
     pub stop: &'a AtomicBool,
 }
 
-/// 入出力の方式。
-pub trait InputBackend {
+/// 入出力の方式（Interception 版とキーボードフック版。specs/004-keyboard-hook）。
+pub trait InputBackend: fmt::Debug {
     /// 方式の名前（ログ用）。
     fn name(&self) -> &'static str;
 

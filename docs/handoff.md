@@ -21,6 +21,10 @@
   2026-12-24 に specify → clarify → plan → tasks → implement。変更はエンジン（`morote-core` の config・judge・trace）だけ。
   v0.1.0-alpha.3 の `judge.unlimited`（連続シフト）は「おこ」→「おご」の誤判定のため削除した（spec.md の Clarifications）。
   **残りは実機での確認**: T014（quickstart.md のシナリオ 1〜12）。
+- 004 の仕様: `specs/004-keyboard-hook/`（Interception のドライバの不具合を避けるため、キーボードフック `WH_KEYBOARD_LL` と `SendInput` の方式を足し、`input.method = "hook"` で選ぶ。既定は Interception）。
+  2026-12-24 に specify → plan → tasks → implement。方式に依存しないループの部品を `crates/morote/src/event_loop.rs` に移し、`crates/morote/src/hook.rs` を足した。
+  管理者として実行中のアプリに効かせるには Morote を管理者として動かす（管理者でなければ起動時に通知）。
+  **残りは実機での確認**: T013（quickstart.md のシナリオ 1〜13）。
 - 配布: GitHub の Releases に v0.1.0-alpha.4 をプレリリースとして公開した（2026-12-24。`morotew.exe` と 003 の設定 `thumb.single_stroke`・`judge.repeat` を含む）。
   タグを push するとリリース用のワークフローが下書きを作る（docs/versioning.md）。
 - Spec Kit のスクリプトは Python 版（`.specify/scripts/python/`）。Windows では `python` で実行できる。

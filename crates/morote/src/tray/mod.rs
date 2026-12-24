@@ -254,6 +254,7 @@ fn run_tray(prepared: Prepared) -> u8 {
         );
         return exit::UNEXPECTED;
     };
+    let notice = prepared.notice().map(str::to_owned);
     let (commands, receiver) = channel::<Command>();
     let observer = WindowObserver {
         hwnd: hwnd as isize,
@@ -299,6 +300,10 @@ fn run_tray(prepared: Prepared) -> u8 {
         icon_added: false,
     };
     tray.add_icon();
+    if let Some(notice) = &notice {
+        // ログには準備のときに書いている（specs/004-keyboard-hook の FR-007）
+        tray.notify(notice, NIIF_WARNING);
+    }
     TRAY.with_borrow_mut(|t| *t = Some(tray));
 
     let mut msg: MSG = MSG::default();

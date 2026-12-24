@@ -6,6 +6,10 @@
 #[cfg(windows)]
 pub mod backend;
 #[cfg(windows)]
+mod event_loop;
+#[cfg(windows)]
+pub mod hook;
+#[cfg(windows)]
 pub mod instance;
 #[cfg(windows)]
 pub mod interception;

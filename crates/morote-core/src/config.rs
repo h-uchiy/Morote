@@ -42,6 +42,12 @@ single_stroke = true
 # 変換の有効・無効を切り替えるキー操作。同時に押す物理キー名を 2〜4 個。
 keys = ["LeftCtrl", "RightCtrl", "F12"]
 
+[input]
+# キー入力の取得と注入の方式。"interception"（Interception のドライバ）か "hook"（Windows のキーボードフック）。
+# "hook" では Interception は要らない。管理者として実行中のアプリにも効かせるには、Morote を管理者として動かす。
+# 変更は、Morote を起動し直すと反映される。
+method = "interception"
+
 [log]
 # true にすると、判定エンジンの状態遷移を詳細レベルで記録する（誤判定や暴走の調査用）。
 # どのキーが押されたかと入力した文字は記録しない。記録するのはキーの種類（文字キー、親指キーなど）だけである。
@@ -56,6 +62,7 @@ pub struct Config {
     pub judge: JudgeSettings,
     pub thumb: ThumbSettings,
     pub toggle: ToggleSettings,
+    pub input: InputSettings,
     pub log: LogSettings,
 }
 
@@ -86,6 +93,23 @@ pub struct ThumbSettings {
 pub struct ToggleSettings {
     /// data-model.md §7 `Config.toggle.keys`
     pub keys: Vec<PhysicalKey>,
+}
+
+/// `[input]` の表（specs/004-keyboard-hook の FR-001）。判定エンジンは使わない。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct InputSettings {
+    /// 入出力の方式
+    pub method: InputMethod,
+}
+
+/// 入出力の方式（キー入力の取得と注入）。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum InputMethod {
+    /// Interception のドライバ（既定）
+    #[default]
+    Interception,
+    /// Windows の低水準キーボードフックと `SendInput`
+    Hook,
 }
 
 /// `[log]` の表。
@@ -146,6 +170,9 @@ impl Default for Config {
             toggle: ToggleSettings {
                 keys: vec![key("LeftCtrl"), key("RightCtrl"), key("F12")],
             },
+            input: InputSettings {
+                method: InputMethod::Interception,
+            },
             log: LogSettings { debug: false },
         }
     }
@@ -180,6 +207,7 @@ struct RawConfig {
     judge: Option<RawJudge>,
     thumb: Option<RawThumb>,
     toggle: Option<RawToggle>,
+    input: Option<RawInput>,
     log: Option<RawLog>,
 }
 
@@ -205,6 +233,12 @@ struct RawThumb {
 #[serde(deny_unknown_fields)]
 struct RawToggle {
     keys: Option<Spanned<Vec<Spanned<String>>>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawInput {
+    method: Option<Spanned<String>>,
 }
 
 #[derive(Deserialize)]
@@ -344,6 +378,21 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
             ));
         }
         config.toggle.keys = parsed;
+    }
+
+    if let Some(input) = raw.input
+        && let Some(method) = input.method
+    {
+        config.input.method = match method.get_ref().as_str() {
+            "interception" => InputMethod::Interception,
+            "hook" => InputMethod::Hook,
+            _ => {
+                return Err(at(
+                    method.span(),
+                    "input.method は \"interception\" か \"hook\" にしてください".into(),
+                ));
+            }
+        };
     }
 
     if let Some(log) = raw.log

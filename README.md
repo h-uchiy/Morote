@@ -2,7 +2,7 @@
 
 Windows 11 向け、同時打鍵（親指シフト系）レイアウト前提のキー配列変換ソフト。MVP は NICOLA 配列に対応する。
 
-- 常駐部: Rust + Interception（ドライバレベル）
+- 常駐部: Rust + Interception（ドライバレベル。既定）または Windows のキーボードフック（設定 `input.method = "hook"`）
 - GUI: WinUI 3（設定ファイルを編集する独立プログラム、MVP 対象外）
 - 開発プロセス: [GitHub Spec Kit](https://github.com/github/spec-kit) による仕様駆動開発
 
@@ -15,6 +15,7 @@ Windows 11 向け、同時打鍵（親指シフト系）レイアウト前提の
    （非商用は無償。商用で使うには Interception の商用ライセンスが必要です）。
 2. **Interception を導入する。** 管理者の PowerShell で `install-interception.exe /install` を実行して再起動し、
    配布物の `library\x64\interception.dll` を `morote.exe` と同じフォルダにコピーします。
+   Interception を使わず、Windows のキーボードフックで動かすこともできます（[手順](docs/install.md#interception-を使わないキーボードフック)）。
 3. **独自のレイアウトを導入する。** 管理者の PowerShell で `morote.exe layout install` を実行し、再起動します。
 4. **IME を「かな入力」にする。** タスクバーの「あ」を右クリックし、「かな入力」をオンにします。
 5. **起動する。** `morotew.exe` をダブルクリックすると、通知領域にアイコンを出して常駐します。

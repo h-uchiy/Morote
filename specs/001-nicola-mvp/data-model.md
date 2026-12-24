@@ -122,6 +122,7 @@ t1・t2 の定義は FR-005 と同じである。T は判定時間。
 | `log.debug` | 真偽値 | `false` | — 。`true` で判定の状態遷移を記録する（FR-026） |
 | `judge.repeat` | 真偽値 | `true` | — 。`false` で文字キーをリピートさせず、離したときに確定する（[003](../003-dedicated-thumb-shift/plan.md)） |
 | `thumb.single_stroke` | 真偽値 | `true` | — 。`false` で親指キーの単独打鍵を届けない（[003](../003-dedicated-thumb-shift/plan.md)） |
+| `input.method` | 文字列 | `"interception"` | `"interception"` か `"hook"`。入出力の方式（[004](../004-keyboard-hook/plan.md)）。エンジンは使わない。起動し直すと反映される |
 
 - 緊急脱出のキー操作（`LeftCtrl + RightCtrl + Esc`）は設定に含めない（FR-024）。
 - 誤りがあれば、直前の有効な設定を保ったまま、誤りの行番号と内容をログに記録する（FR-021）。
@@ -130,7 +131,7 @@ t1・t2 の定義は FR-005 と同じである。T は判定時間。
 
 - **意味**: 判定より前の段（切替・緊急脱出のキー操作の検出）から送るキーイベントへの変換までを、入出力の方式によらずにまとめたもの。
   エンジン（`morote-core` の `session` モジュール）に置き、OS に依存しない（[research.md R-14](./research.md#r-14-入出力の方式を差し替えられる設計開放閉鎖の原則)）。
-  常駐部の入出力の方式（`InputBackend`。MVP は Interception 版だけ）が、受け取ったキーイベントを渡し、返された `RawStroke` を送る。
+  常駐部の入出力の方式（`InputBackend`。MVP は Interception 版だけ。004 でキーボードフック版を足した）が、受け取ったキーイベントを渡し、返された `RawStroke` を送る。
 - **保持するもの**: `Judge`、`Encoder`、キー操作の検出の状態（押下中のキーの集合）、`injected_down`（下記）、状態（下の表）。
 
 | 状態 | 意味 | 遷移 |

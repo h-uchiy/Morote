@@ -44,6 +44,12 @@ single_stroke = true
 # 変換の有効・無効を切り替えるキー操作。同時に押す物理キー名を 2〜4 個。
 keys = ["LeftCtrl", "RightCtrl", "F12"]
 
+[input]
+# キー入力の取得と注入の方式。"interception"（Interception のドライバ）か "hook"（Windows のキーボードフック）。
+# "hook" では Interception は要らない。管理者として実行中のアプリにも効かせるには、Morote を管理者として動かす。
+# 変更は、Morote を起動し直すと反映される。
+method = "interception"
+
 [log]
 # true にすると、判定エンジンの状態遷移を詳細レベルで記録する（誤判定や暴走の調査用）。
 # どのキーが押されたかと入力した文字は記録しない。記録するのはキーの種類（文字キー、親指キーなど）だけである。
@@ -68,6 +74,8 @@ debug = false
 - `judge.repeat` と `thumb.single_stroke` は 003 で足した省略できる項目で、`version` は 1 のまま（[003 の spec.md](../../003-dedicated-thumb-shift/spec.md)）。
 - v0.1.0-alpha.3 にだけあった `judge.unlimited` は誤りとし、代わりの `judge.repeat = false` を案内する（003 の FR-007）。
   プレリリースにだけあった項目なので、`version` を上げずになくした。
+- `input.method` は 004 で足した省略できる項目で、`version` は 1 のまま（[004 の spec.md](../../004-keyboard-hook/spec.md)）。
+  `"interception"` か `"hook"` で、ほかの値は誤り。動いている間に変えても方式は変えず、起動し直すと反映される（ログに書く。004 の FR-008）。
 - 切替・緊急脱出のキー操作を成立させた最後のキー（既定では `F12`、`Esc`）は、アプリに届かない（FR-024）。
 
 ## 反映

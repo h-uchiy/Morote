@@ -1,6 +1,8 @@
 //! 設定の解析のテスト（tasks.md T054、contracts/config-file.md の「規則」、data-model.md §7、FR-021）。
 
-use morote_core::config::{Config, ConfigError, DEFAULT_CONFIG_TOML, JudgeConfig, parse_config};
+use morote_core::config::{
+    Config, ConfigError, DEFAULT_CONFIG_TOML, InputMethod, JudgeConfig, parse_config,
+};
 use morote_core::key::PhysicalKey;
 
 fn key(name: &str) -> PhysicalKey {
@@ -220,4 +222,39 @@ fn judge_unlimited_is_removed_with_guidance() {
         assert!(e.message.contains("なくなりました"), "{e}");
         assert!(e.message.contains("judge.repeat = false"), "{e}");
     }
+}
+
+#[test]
+/// 入出力の方式は省略すると Interception。"hook" でキーボードフック（004 の FR-001）。
+fn input_method_defaults_to_interception() {
+    assert_eq!(Config::default().input.method, InputMethod::Interception);
+    assert_eq!(parse("").unwrap().input.method, InputMethod::Interception);
+    assert_eq!(
+        parse("[input]\n").unwrap().input.method,
+        InputMethod::Interception
+    );
+    assert_eq!(
+        parse("[input]\nmethod = \"interception\"")
+            .unwrap()
+            .input
+            .method,
+        InputMethod::Interception
+    );
+    let config = parse("[input]\nmethod = \"hook\"").unwrap();
+    assert_eq!(config.input.method, InputMethod::Hook);
+    // ほかの設定は変わらない
+    assert_eq!(config.judge_config(), Config::default().judge_config());
+}
+
+#[test]
+/// 知らない方式・型・項目は、位置付きの誤り。
+fn input_method_is_validated() {
+    let e = error("[input]\nmethod = \"Hook\"");
+    assert_eq!((e.line, e.column), (3, 10));
+    assert!(e.message.contains("\"interception\""), "{e}");
+    assert!(e.message.contains("\"hook\""), "{e}");
+    let e = error("[input]\nmethod = 1");
+    assert_eq!(e.line, 3);
+    let e = error("[input]\nmode = \"hook\"");
+    assert_eq!(e.line, 3);
 }

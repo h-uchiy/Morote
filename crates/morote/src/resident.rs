@@ -1,7 +1,7 @@
 //! 常駐部の起動と終了の手順（tasks.md T039、contracts/cli.md の `morote run`）。
 //!
 //! 起動の手順は、準備（`prepare`）と変換（`convert`）に分かれる（specs/002-tray-resident/research.md R-08）。
-//! 準備では、二重起動でないこと、入出力の方式（MVP は Interception）と独自レイアウトが使えることを確かめ、
+//! 準備では、二重起動でないこと、入出力の方式（設定の `input.method`。Interception かキーボードフック）と独自レイアウトが使えることを確かめ、
 //! 使えなければ案内（`StartupError`）を返す（FR-027）。案内の中身はここにだけ持ち、出し方は入口（CLI・アイコン版）が決める。
 //! CLI 版（`run`）は、Ctrl+C で停止の印を立て、イベントループがフィルタを外して戻るのを待つ。
 
@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
-use morote_core::config::{Config, DEFAULT_CONFIG_TOML};
+use morote_core::config::{Config, DEFAULT_CONFIG_TOML, InputMethod};
 use morote_core::layout::nicola;
 use morote_core::session::Session;
 use windows_sys::Win32::System::Console::SetConsoleCtrlHandler;
@@ -20,9 +20,10 @@ use windows_sys::Win32::System::Console::SetConsoleCtrlHandler;
 use crate::backend::{
     Command, ExitReason, InputBackend, NoObserver, OpenError, RunContext, StateObserver,
 };
+use crate::hook::HookBackend;
 use crate::instance::{self, CONVERTER_MUTEX, InstanceError, InstanceGuard};
 use crate::interception::{InterceptionBackend, default_library_path};
-use crate::layout_install::{RegistryStore, layout_is_loaded, registry_points_to_us};
+use crate::layout_install::{RegistryStore, is_admin, layout_is_loaded, registry_points_to_us};
 use crate::logging::{self, LogTrace};
 use crate::watcher;
 
@@ -95,9 +96,22 @@ impl std::error::Error for StartupError {}
 pub struct Prepared {
     config: Config,
     config_path: Option<PathBuf>,
-    backend: InterceptionBackend,
+    backend: Box<dyn InputBackend + Send>,
+    /// 起動の時点で利用者に知らせること（変換は続ける）
+    notice: Option<String>,
     _instance: InstanceGuard,
 }
+
+impl Prepared {
+    /// 起動の時点で利用者に知らせること。アイコン版は通知にする（ログには `prepare` が書いている）。
+    pub fn notice(&self) -> Option<&str> {
+        self.notice.as_deref()
+    }
+}
+
+/// キーボードフックの方式で、管理者として動いていないときの案内（specs/004-keyboard-hook の FR-007）。
+pub const NOT_ELEVATED_NOTICE: &str = "管理者として動いていないため、管理者として実行中のアプリには変換が効きません。\
+     効かせるには、Morote を管理者として起動してください（導入手順の「管理者として起動する」）";
 
 /// 停止の要求（Ctrl+C など）。
 static STOP: AtomicBool = AtomicBool::new(false);
@@ -182,7 +196,8 @@ fn load_config(path: &std::path::Path) -> Config {
 
 /// 起動を記録し、準備をする（CLI 版・アイコン版の共通）。ログは呼び出し側で始めておく。
 ///
-/// 設定を読み、二重起動でないこと、Interception を開けること、独自レイアウトが有効であることを、この順に確かめる。
+/// 設定を読み、二重起動でないこと、入出力の方式を使えること（Interception の方式では DLL とドライバ）、
+/// 独自レイアウトが有効であることを、この順に確かめる。
 pub fn prepare(
     config_path: Option<PathBuf>,
     logs: Option<&std::path::Path>,
@@ -207,23 +222,35 @@ pub fn prepare(
         }
         InstanceError::Os(_) => StartupError::new(StartupErrorKind::Unexpected, e.to_string()),
     })?;
-    let Some(dll) = default_library_path() else {
-        return Err(StartupError::new(
-            StartupErrorKind::Unexpected,
-            "実行ファイルの場所が分かりません".into(),
-        ));
+    let backend: Box<dyn InputBackend + Send> = match config.input.method {
+        InputMethod::Interception => {
+            let Some(dll) = default_library_path() else {
+                return Err(StartupError::new(
+                    StartupErrorKind::Unexpected,
+                    "実行ファイルの場所が分かりません".into(),
+                ));
+            };
+            let backend = InterceptionBackend::open(&dll).map_err(|e| StartupError {
+                kind: StartupErrorKind::NoInterception,
+                message: e.to_string(),
+                log: format!("入出力の方式を開けません（{}）", kind_of(&e)),
+            })?;
+            Box::new(backend)
+        }
+        // Interception の DLL とドライバは使わないので、確かめない（004 の FR-002）
+        InputMethod::Hook => Box::new(HookBackend::new()),
     };
-    let backend = InterceptionBackend::open(&dll).map_err(|e| StartupError {
-        kind: StartupErrorKind::NoInterception,
-        message: e.to_string(),
-        log: format!("入出力の方式を開けません（{}）", kind_of(&e)),
-    })?;
     check_layout()
         .map_err(|message| StartupError::new(StartupErrorKind::LayoutNotActive, message))?;
+    let notice = (config.input.method == InputMethod::Hook && !is_admin()).then(|| {
+        tracing::warn!("{NOT_ELEVATED_NOTICE}");
+        NOT_ELEVATED_NOTICE.to_owned()
+    });
     Ok(Prepared {
         config,
         config_path,
         backend,
+        notice,
         _instance: instance,
     })
 }
@@ -243,6 +270,7 @@ pub fn convert(
         config,
         config_path,
         mut backend,
+        notice: _,
         _instance,
     } = prepared;
     let mut session = Session::new(&config, nicola(), Box::new(LogTrace::default()));
