@@ -2,7 +2,7 @@
 //!
 //! 判定と符号化を通したストロークが返ること（T025）と、切替・緊急脱出・一括解放の状態（T043、data-model.md §8）を確かめる。
 
-use morote_core::config::{Config, Unlimited};
+use morote_core::config::Config;
 use morote_core::encoding::{DAKUTEN_KEY, MARK_MODIFIER, RIGHT_FACE_MODIFIER, RawStroke};
 use morote_core::key::{KeyAction, KeyEvent, PhysicalKey};
 use morote_core::layout::nicola;
@@ -468,8 +468,8 @@ fn toggle_matches_toggle_chord() {
 }
 
 #[test]
-/// 003 の Edge Cases: 動作中に単独打鍵の扱いと無限の方式を切り替えても、届けた押下には解放が続き、届けていない押下の解放は届けない。
-fn apply_config_switches_dedicated_thumb_modes_keeping_pairs() {
+/// 003 の Edge Cases: 動作中に単独打鍵の扱いとリピートの設定を切り替えても、届けた押下には解放が続き、届けていない押下の解放は届けない。
+fn apply_config_switches_dedicated_thumb_and_repeat_keeping_pairs() {
     let mut s = session();
     // 既定の設定: 変換キーの単独打鍵は届く
     assert!(input(&mut s, "Henkan", KeyAction::Press, 0).is_empty());
@@ -477,10 +477,10 @@ fn apply_config_switches_dedicated_thumb_modes_keeping_pairs() {
     s.on_timer(50 * MS, &mut out);
     assert_eq!(out, [RawStroke::press(key("Henkan"))]);
 
-    // 変換キーを押したまま、単独打鍵を届けない・親指キーが先のとき無限に切り替える
+    // 変換キーを押したまま、単独打鍵を届けない・リピートさせない設定に切り替える
     let mut config = Config::default();
     config.thumb.single_stroke = false;
-    config.judge.unlimited = Unlimited::ThumbFirst;
+    config.judge.repeat = false;
     let mut out = Vec::new();
     s.apply_config(&config, &mut out);
     assert!(out.is_empty());
@@ -490,25 +490,24 @@ fn apply_config_switches_dedicated_thumb_modes_keeping_pairs() {
         "切り替える前に届けた押下には解放を届ける"
     );
 
-    // 無変換キーの単独打鍵は届かず、押している間の文字キーは左シフト面（C01 左 =「を」）
-    assert!(input(&mut s, "Muhenkan", KeyAction::Press, 200).is_empty());
-    let mut out = Vec::new();
-    s.on_timer(250 * MS, &mut out);
-    assert!(out.is_empty());
+    // 文字キーを押して 1 秒後に無変換キーを押すと、左シフト面（C01 左 =「を」）。リピートは届かない
+    assert!(input(&mut s, "C01", KeyAction::Press, 200).is_empty());
+    assert_eq!(s.next_deadline(), None);
     let l = morote_core::encoding::LEFT_FACE_MODIFIER.key();
     assert_eq!(
-        input(&mut s, "C01", KeyAction::Press, 1000),
+        input(&mut s, "Muhenkan", KeyAction::Press, 1200),
         [
             RawStroke::press(l),
             RawStroke::press(key("C01")),
             RawStroke::release(l)
         ]
     );
-    input(&mut s, "C01", KeyAction::Release, 1010);
+    assert!(input(&mut s, "C01", KeyAction::Press, 1700).is_empty());
+    input(&mut s, "C01", KeyAction::Release, 1710);
 
     // 無変換キーを押したまま既定の設定に戻す: 届けていない押下の解放は届けない
     let mut out = Vec::new();
     s.apply_config(&Config::default(), &mut out);
     assert!(out.is_empty());
-    assert!(input(&mut s, "Muhenkan", KeyAction::Release, 1100).is_empty());
+    assert!(input(&mut s, "Muhenkan", KeyAction::Release, 1800).is_empty());
 }

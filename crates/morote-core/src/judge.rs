@@ -4,7 +4,7 @@
 //! 時刻は呼び出し側から受け取り、自分では時計を読まない（憲章 原則 II）。
 //! 出力は呼び出し側のバッファに追加し、キー処理の経路でメモリ確保を繰り返さない（憲章 原則 V）。
 
-use crate::config::{JudgeConfig, Unlimited};
+use crate::config::JudgeConfig;
 use crate::key::{KeyAction, KeyEvent, PhysicalKey, Timestamp};
 use crate::layout::{FaceId, Layout, Role};
 use crate::trace::{
@@ -85,8 +85,8 @@ pub struct Judge {
     right_thumb: PhysicalKey,
     /// 親指キーの単独打鍵を届けるか（specs/003-dedicated-thumb-shift の FR-001）
     thumb_single_stroke: bool,
-    /// 判定時間を過ぎても同時打鍵とみなす方式（specs/003-dedicated-thumb-shift の FR-003）
-    unlimited: Unlimited,
+    /// 文字キーをリピートさせるか（specs/003-dedicated-thumb-shift の FR-003）。`false` なら文字キーの判定待ちに期限がない
+    char_repeat: bool,
     normal_face: FaceId,
     left_face: FaceId,
     right_face: FaceId,
@@ -117,7 +117,7 @@ impl Judge {
             left_thumb: config.left_thumb,
             right_thumb: config.right_thumb,
             thumb_single_stroke: config.thumb_single_stroke,
-            unlimited: config.unlimited,
+            char_repeat: config.char_repeat,
             normal_face: layout.normal_face(),
             left_face: layout
                 .face_for(Role::LeftThumb)
@@ -161,8 +161,8 @@ impl Judge {
     pub fn next_deadline(&self) -> Option<Timestamp> {
         match self.pending {
             Pending::Idle => None,
-            // 003 の plan.md「判定」の 3: 文字キーが先のとき無限なら、文字キーの判定待ちに期限はない。
-            Pending::Char { .. } if self.unlimited.char_first() => None,
+            // 003 の FR-004: リピートさせない設定では、文字キーの判定待ちに期限はない（離したときなどに確定する）。
+            Pending::Char { .. } if !self.char_repeat => None,
             Pending::Char { tc, .. } => Some(tc + self.time_us),
             Pending::CharThumb { tc, tm, .. } => Some(tm + (tm - tc)),
             Pending::Thumb { tm, .. } => Some(tm + self.time_us),
@@ -184,7 +184,7 @@ impl Judge {
         self.left_thumb = config.left_thumb;
         self.right_thumb = config.right_thumb;
         self.thumb_single_stroke = config.thumb_single_stroke;
-        self.unlimited = config.unlimited;
+        self.char_repeat = config.char_repeat;
     }
 
     /// 判定待ちと押下中のキーの状態をすべて捨てる。`flush` と、送ったキーの一括解放の後に呼ぶ
@@ -227,12 +227,12 @@ impl Judge {
                     self.wait_thumb(key, t, face);
                 }
                 Pending::Char { c, tc } if t - tc > self.time_us => {
-                    // 判定時間を過ぎて C 待ちが残っているのは、文字キーが先のとき無限のときだけ（003 の FR-007）。
+                    // 判定時間を過ぎて C 待ちが残っているのは、リピートさせない設定のときだけ（003 の FR-004）。
                     self.confirm_char_with(
                         c,
                         face,
                         key,
-                        Rule::Continuous,
+                        Rule::LateThumb,
                         (Some(t - tc), None),
                         out,
                     );
@@ -296,7 +296,7 @@ impl Judge {
 
         // 文字キー
         match self.pending {
-            Pending::Idle => self.start_char(key, t, out),
+            Pending::Idle => self.wait_char(key, t),
             Pending::Char { c, .. } => {
                 // 本文 5.3 図 3: 別の文字キーの押下で、先の文字キーは単独打鍵。
                 self.confirm_char(
@@ -308,7 +308,7 @@ impl Judge {
                     None,
                     out,
                 );
-                self.start_char(key, t, out);
+                self.wait_char(key, t);
             }
             Pending::CharThumb { c, tc, m, tm, face } => {
                 // 本文 5.4.2: 親指キーは押下時刻がより近い文字キーと組む（t1 ≦ t3 なら先の文字キー）。
@@ -317,7 +317,7 @@ impl Judge {
                 let times = (Some(t1), Some(t3));
                 if t1 <= t3 {
                     self.confirm_char_with(c, face, m, Rule::ThreeKeys, times, out);
-                    self.start_char(key, t, out);
+                    self.wait_char(key, t);
                 } else {
                     self.confirm_char(
                         c,
@@ -345,7 +345,7 @@ impl Judge {
             }
             Pending::ThumbChar { m, face, c, .. } => {
                 self.confirm_char_with(c, face, m, Rule::NextChar, (None, None), out);
-                self.start_char(key, t, out);
+                self.wait_char(key, t);
             }
         }
     }
@@ -360,7 +360,8 @@ impl Judge {
                 repeat_stopped,
                 ..
             } => {
-                if repeat_stopped {
+                // 003 の FR-006: リピートさせない設定では、文字キーとして確定した打鍵のリピートを届けない。
+                if repeat_stopped || !self.char_repeat {
                     return;
                 }
                 out.push(Output::Stroke {
@@ -496,37 +497,6 @@ impl Judge {
             Pending::Thumb { m, tm, .. } => self.confirm_thumb_single(m, tm, rule, out),
         }
         self.set_pending(Pending::Idle);
-    }
-
-    /// 文字キー `c` の判定を始める。押し続けている親指キーがあり、無限の方式なら、その面ですぐ確定する
-    /// （連続シフト。003 の plan.md「判定」の 2）。そうでなければ「C 待ち」へ。
-    fn start_char(&mut self, c: PhysicalKey, tc: Timestamp, out: &mut Vec<Output>) {
-        let Some((m, face)) = self.shifting_thumb() else {
-            self.wait_char(c, tc);
-            return;
-        };
-        self.set_pending(Pending::Idle);
-        self.confirm_char(
-            c,
-            face,
-            Some(m),
-            Rule::Continuous,
-            Verdict::Simultaneous,
-            None,
-            out,
-        );
-    }
-
-    /// 連続シフトに使う親指キーとその面。無限の方式で、判定を終えて押し続けている親指キー（`Consumed`）のうち、
-    /// 後から押したほう（`held` で後ろにあるほう）。
-    fn shifting_thumb(&self) -> Option<(PhysicalKey, FaceId)> {
-        if !self.unlimited.thumb_first() {
-            return None;
-        }
-        self.held.iter().rev().find_map(|&(key, held)| match held {
-            Held::Consumed => self.thumb_face(key).map(|face| (key, face)),
-            _ => None,
-        })
     }
 
     fn wait_char(&mut self, c: PhysicalKey, tc: Timestamp) {

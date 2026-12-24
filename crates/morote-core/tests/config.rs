@@ -1,6 +1,6 @@
 //! 設定の解析のテスト（tasks.md T054、contracts/config-file.md の「規則」、data-model.md §7、FR-021）。
 
-use morote_core::config::{Config, ConfigError, DEFAULT_CONFIG_TOML, Unlimited, parse_config};
+use morote_core::config::{Config, ConfigError, DEFAULT_CONFIG_TOML, JudgeConfig, parse_config};
 use morote_core::key::PhysicalKey;
 
 fn key(name: &str) -> PhysicalKey {
@@ -184,45 +184,40 @@ fn thumb_single_stroke_is_boolean_and_defaults_to_true() {
 }
 
 #[test]
-/// 無限の方式（judge.unlimited）は "off"・"thumb_first"・"char_first"・"both" のどれかで、既定は "off"。
-fn judge_unlimited_values() {
-    assert_eq!(Config::default().judge.unlimited, Unlimited::Off);
-    for (text, value) in [
-        ("off", Unlimited::Off),
-        ("thumb_first", Unlimited::ThumbFirst),
-        ("char_first", Unlimited::CharFirst),
-        ("both", Unlimited::Both),
+/// 文字キーのリピート（judge.repeat）は真偽値で、既定はリピートさせる。単独打鍵の扱いとは独立に選べる。
+fn judge_repeat_is_boolean_and_independent() {
+    assert!(Config::default().judge.repeat);
+    assert!(JudgeConfig::default().char_repeat);
+    for (body, repeat, single_stroke) in [
+        ("[judge]\nrepeat = false", false, true),
+        (
+            "[judge]\nrepeat = false\n[thumb]\nsingle_stroke = false",
+            false,
+            false,
+        ),
+        (
+            "[judge]\nrepeat = true\n[thumb]\nsingle_stroke = false",
+            true,
+            false,
+        ),
     ] {
-        let config = parse(&format!(
-            "[judge]\nunlimited = \"{text}\"\n[thumb]\nsingle_stroke = false"
-        ))
-        .unwrap();
-        assert_eq!(config.judge.unlimited, value, "{text}");
-        let judge = config.judge_config();
-        assert_eq!(judge.unlimited, value);
-        assert!(!judge.thumb_single_stroke);
+        let judge = parse(body).unwrap().judge_config();
+        assert_eq!(judge.char_repeat, repeat, "{body}");
+        assert_eq!(judge.thumb_single_stroke, single_stroke, "{body}");
     }
-    let e = error("[judge]\nunlimited = \"forever\"\n[thumb]\nsingle_stroke = false");
-    assert_eq!((e.line, e.column), (3, 13));
-    assert!(e.message.contains("forever"), "{e}");
-    let e = error("[judge]\nunlimited = true");
+    let e = error("[judge]\nrepeat = \"off\"");
     assert_eq!(e.line, 3);
 }
 
 #[test]
-/// "thumb_first" と "both" は、単独打鍵を届けない設定のときだけ使える（FR-004）。誤りは judge.unlimited の位置を指す。
-fn judge_unlimited_requires_no_single_stroke() {
-    for body in [
-        "[judge]\nunlimited = \"thumb_first\"",
-        "[judge]\nunlimited = \"both\"\n[thumb]\nsingle_stroke = true",
-    ] {
-        let e = error(body);
-        assert_eq!((e.line, e.column), (3, 13), "{body}");
-        assert!(e.message.contains("single_stroke = false"), "{e}");
+/// v0.1.0-alpha.3 の judge.unlimited は誤りとし、代わりの設定を案内する（003 の FR-007）。
+fn judge_unlimited_is_removed_with_guidance() {
+    for value in ["\"off\"", "\"char_first\"", "\"thumb_first\"", "\"both\""] {
+        let e = error(&format!(
+            "[judge]\nunlimited = {value}\n[thumb]\nsingle_stroke = false"
+        ));
+        assert_eq!((e.line, e.column), (3, 13), "{value}");
+        assert!(e.message.contains("なくなりました"), "{e}");
+        assert!(e.message.contains("judge.repeat = false"), "{e}");
     }
-    // "off" と "char_first" は、単独打鍵を届ける設定でも使える（親指キーの判定待ちには期限が残るため）
-    assert!(parse("[judge]\nunlimited = \"off\"").is_ok());
-    let config = parse("[judge]\nunlimited = \"char_first\"").unwrap();
-    assert_eq!(config.judge.unlimited, Unlimited::CharFirst);
-    assert!(config.thumb.single_stroke);
 }

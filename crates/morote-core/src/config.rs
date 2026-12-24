@@ -25,14 +25,10 @@ time_ms = 50
 # 逐次打鍵の判定の係数 n（NICOLA 規格書 本文 5.5.2）。1.0〜10.0。
 # 文字キー → 親指キー → 文字キーの解放 の順のとき、t1 > t2 × n なら逐次打鍵とする。
 sequential_factor = 1.86
-# 判定時間を過ぎても同時打鍵とみなす方式。
-#   "off"         : NICOLA 規格書どおり。
-#   "thumb_first" : 親指キーを押している間は、後から押した文字キーをすべてシフト面にする。
-#                   thumb.single_stroke = false のときだけ使える。
-#   "char_first"  : 文字キーを押している間に押した親指キーと、何秒たっていても組む。
-#                   単独打鍵の文字は、文字キーを離すか次のキーを押したときに入力され、リピートしない。
-#   "both"        : "thumb_first" と "char_first" の両方。thumb.single_stroke = false のときだけ使える。
-unlimited = "off"
+# false にすると、文字キーを長押ししてもリピートしない。そのかわり、文字は文字キーを離したとき
+# （または次のキーを押したとき）に入力され、文字キーを押している間に押した親指キーとは、何秒たっていても同時打鍵になる。
+# 英数入力でも同じに働く。文字キー以外のキー（BackSpace など）はリピートする。
+repeat = true
 
 [thumb]
 # 親指キーに使う物理キー。文字キー以外の物理キー名。
@@ -70,45 +66,8 @@ pub struct JudgeSettings {
     pub time_ms: u32,
     /// 逐次打鍵の判定の係数 n。data-model.md §7 `Config.judge.sequential_factor`
     pub sequential_factor: f64,
-    /// 判定時間を過ぎても同時打鍵とみなす方式（specs/003-dedicated-thumb-shift の FR-003）
-    pub unlimited: Unlimited,
-}
-
-/// 判定時間を過ぎても同時打鍵とみなす方式（specs/003-dedicated-thumb-shift の FR-003、plan.md「設計」）。
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum Unlimited {
-    /// NICOLA 規格書どおり（連続シフトなし）
-    #[default]
-    Off,
-    /// 親指キーが先のとき無限: 押し続けている親指キーを、後から押した文字キーとも組ませる（連続シフト）
-    ThumbFirst,
-    /// 文字キーが先のとき無限: 文字キーの判定待ちに期限を設けない
-    CharFirst,
-    /// どちらが先でも無限: `ThumbFirst` と `CharFirst` の両方
-    Both,
-}
-
-impl Unlimited {
-    /// 設定ファイルに書く名前から。
-    fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "off" => Some(Self::Off),
-            "thumb_first" => Some(Self::ThumbFirst),
-            "char_first" => Some(Self::CharFirst),
-            "both" => Some(Self::Both),
-            _ => None,
-        }
-    }
-
-    /// 親指キーが先のとき無限か（連続シフトを使うか）。
-    pub fn thumb_first(self) -> bool {
-        matches!(self, Self::ThumbFirst | Self::Both)
-    }
-
-    /// 文字キーが先のとき無限か（文字キーの判定待ちに期限を設けないか）。
-    pub fn char_first(self) -> bool {
-        matches!(self, Self::CharFirst | Self::Both)
-    }
+    /// 文字キーをリピートさせるか（specs/003-dedicated-thumb-shift の FR-003）
+    pub repeat: bool,
 }
 
 /// `[thumb]` の表。
@@ -149,8 +108,8 @@ pub struct JudgeConfig {
     pub right_thumb: PhysicalKey,
     /// 親指キーの単独打鍵を届けるか（`false` なら、単独打鍵と判定した親指キーは何も届けない）
     pub thumb_single_stroke: bool,
-    /// 判定時間を過ぎても同時打鍵とみなす方式
-    pub unlimited: Unlimited,
+    /// 文字キーをリピートさせるか（`false` なら、文字キーの単独打鍵は離したときに確定し、文字キーのリピートを届けない）
+    pub char_repeat: bool,
 }
 
 impl Config {
@@ -162,7 +121,7 @@ impl Config {
             left_thumb: self.thumb.left,
             right_thumb: self.thumb.right,
             thumb_single_stroke: self.thumb.single_stroke,
-            unlimited: self.judge.unlimited,
+            char_repeat: self.judge.repeat,
         }
     }
 }
@@ -177,7 +136,7 @@ impl Default for Config {
             judge: JudgeSettings {
                 time_ms: 50,
                 sequential_factor: 1.86,
-                unlimited: Unlimited::Off,
+                repeat: true,
             },
             thumb: ThumbSettings {
                 left: key("Muhenkan"),
@@ -229,7 +188,9 @@ struct RawConfig {
 struct RawJudge {
     time_ms: Option<Spanned<i64>>,
     sequential_factor: Option<Spanned<f64>>,
-    unlimited: Option<Spanned<String>>,
+    repeat: Option<bool>,
+    /// v0.1.0-alpha.3 にだけあった項目。あれば案内付きの誤りにする（003 の FR-007）
+    unlimited: Option<Spanned<toml::Value>>,
 }
 
 #[derive(Deserialize)]
@@ -283,7 +244,6 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
         ));
     }
 
-    let mut unlimited_span = 0..0;
     if let Some(judge) = raw.judge {
         if let Some(time) = judge.time_ms {
             let value = *time.get_ref();
@@ -306,17 +266,15 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
             config.judge.sequential_factor = value;
         }
         if let Some(unlimited) = judge.unlimited {
-            let Some(value) = Unlimited::from_name(unlimited.get_ref()) else {
-                return Err(at(
-                    unlimited.span(),
-                    format!(
-                        "judge.unlimited の「{}」は知らない値です（\"off\"、\"thumb_first\"、\"char_first\"、\"both\" のどれかにしてください）",
-                        unlimited.get_ref()
-                    ),
-                ));
-            };
-            unlimited_span = unlimited.span();
-            config.judge.unlimited = value;
+            return Err(at(
+                unlimited.span(),
+                "judge.unlimited はなくなりました（v0.1.0-alpha.4）。文字キーを離したときに入力するには、\
+                 代わりに judge.repeat = false と書いてください"
+                    .into(),
+            ));
+        }
+        if let Some(repeat) = judge.repeat {
+            config.judge.repeat = repeat;
         }
     }
 
@@ -348,15 +306,6 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
                 "thumb.left と thumb.right は別のキーにしてください".into(),
             ));
         }
-    }
-
-    // FR-004: 親指キーが先のときを無限にする方式は、単独打鍵を届けない設定のときだけ使える
-    // （単独打鍵を届けると、変換・無変換をいつ届けるかが決まらないため）。
-    if config.judge.unlimited.thumb_first() && config.thumb.single_stroke {
-        return Err(at(
-            unlimited_span,
-            "judge.unlimited を \"thumb_first\" か \"both\" にするには、thumb.single_stroke = false にしてください".into(),
-        ));
     }
 
     if let Some(toggle) = raw.toggle

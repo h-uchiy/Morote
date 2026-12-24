@@ -27,14 +27,10 @@ time_ms = 50
 # 逐次打鍵の判定の係数 n（NICOLA 規格書 本文 5.5.2）。1.0〜10.0。
 # 文字キー → 親指キー → 文字キーの解放 の順のとき、t1 > t2 × n なら逐次打鍵とする。
 sequential_factor = 1.86
-# 判定時間を過ぎても同時打鍵とみなす方式。
-#   "off"         : NICOLA 規格書どおり。
-#   "thumb_first" : 親指キーを押している間は、後から押した文字キーをすべてシフト面にする。
-#                   thumb.single_stroke = false のときだけ使える。
-#   "char_first"  : 文字キーを押している間に押した親指キーと、何秒たっていても組む。
-#                   単独打鍵の文字は、文字キーを離すか次のキーを押したときに入力され、リピートしない。
-#   "both"        : "thumb_first" と "char_first" の両方。thumb.single_stroke = false のときだけ使える。
-unlimited = "off"
+# false にすると、文字キーを長押ししてもリピートしない。そのかわり、文字は文字キーを離したとき
+# （または次のキーを押したとき）に入力され、文字キーを押している間に押した親指キーとは、何秒たっていても同時打鍵になる。
+# 英数入力でも同じに働く。文字キー以外のキー（BackSpace など）はリピートする。
+repeat = true
 
 [thumb]
 # 親指キーに使う物理キー。文字キー以外の物理キー名。
@@ -69,8 +65,9 @@ debug = false
 - 緊急脱出のキー操作（`LeftCtrl + RightCtrl + Esc`）は設定できない。設定ファイルの状態によらず常に有効である（FR-024）。
 - `toggle.keys` は緊急脱出のキー操作と重なってはならない。緊急脱出のキーをすべて含む設定（例: `["LeftCtrl", "RightCtrl", "Esc", "F12"]`）と、
   緊急脱出のキーの一部だけの設定（例: `["LeftCtrl", "RightCtrl"]`）は誤りである（FR-023）。
-- `judge.unlimited` を `"thumb_first"` か `"both"` にするときは `thumb.single_stroke = false` でなければならない。そうでない設定は誤りで、`judge.unlimited` の位置を報告する
-  （[003 の FR-004](../../003-dedicated-thumb-shift/spec.md)。`judge.unlimited` と `thumb.single_stroke` は 003 で足した省略できる項目で、`version` は 1 のまま）。
+- `judge.repeat` と `thumb.single_stroke` は 003 で足した省略できる項目で、`version` は 1 のまま（[003 の spec.md](../../003-dedicated-thumb-shift/spec.md)）。
+- v0.1.0-alpha.3 にだけあった `judge.unlimited` は誤りとし、代わりの `judge.repeat = false` を案内する（003 の FR-007）。
+  プレリリースにだけあった項目なので、`version` を上げずになくした。
 - 切替・緊急脱出のキー操作を成立させた最後のキー（既定では `F12`、`Esc`）は、アプリに届かない（FR-024）。
 
 ## 反映

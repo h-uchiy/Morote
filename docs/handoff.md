@@ -17,8 +17,9 @@
   `crates/morote` はライブラリ（`src/lib.rs`）と 2 つの実行ファイル（`src/main.rs` が `morote.exe`、`src/bin/morotew.rs` が `morotew.exe`）。
   **残りは実機での確認**: T018（20 回の起動、サインアウト）、T026（ユーザーの切り替え）、T029（001 の CLI のシナリオ）。
   T022・T025・T028 は済んだ。一覧は `specs/002-tray-resident/checklists/manual-results.md` の「未実施の確認」にある。
-- 003 の仕様: `specs/003-dedicated-thumb-shift/`（親指キーをシフト専用にする。設定 `thumb.single_stroke` と `judge.unlimited`）。
+- 003 の仕様: `specs/003-dedicated-thumb-shift/`（親指キーをシフト専用にする `thumb.single_stroke`、文字キーをリピートさせない `judge.repeat`）。
   2026-12-24 に specify → clarify → plan → tasks → implement。変更はエンジン（`morote-core` の config・judge・trace）だけ。
+  v0.1.0-alpha.3 の `judge.unlimited`（連続シフト）は「おこ」→「おご」の誤判定のため削除した（spec.md の Clarifications）。
   **残りは実機での確認**: T014（quickstart.md のシナリオ 1〜12）。
 - 配布: GitHub の Releases に v0.1.0-alpha.3 をプレリリースとして公開した（2026-12-24。`morotew.exe` と 003 の設定を含む）。
   タグを push するとリリース用のワークフローが下書きを作る（docs/versioning.md）。

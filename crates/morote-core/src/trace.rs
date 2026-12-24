@@ -62,8 +62,8 @@ pub enum Rule {
     Overlap,
     /// 修飾キー・変換対象外のキー・設定の切替・無効化による確定（FR-008、FR-022）
     Forced,
-    /// 押し続けている親指キー、または判定時間を過ぎた後の打鍵による同時打鍵（specs/003-dedicated-thumb-shift の FR-003）
-    Continuous,
+    /// 文字キーを押してから判定時間を過ぎた後に押した親指キーとの同時打鍵（リピートさせない設定。specs/003-dedicated-thumb-shift の FR-004）
+    LateThumb,
 }
 
 /// 判定結果の種類。
