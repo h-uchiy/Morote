@@ -37,9 +37,12 @@ pub const LEFT_FACE_MODIFIER: VirtualKey = VirtualKey {
     vk: 0xC1,
 };
 /// 右シフト面の仮想修飾キー R。
+///
+/// VK は v0.1.0-alpha.5 まで `0xC2`（`VK_ABNT_C2`）だったが、Google 日本語入力がこれを読点のキー（テンキーの ,）とみなし、
+/// 右の面の打鍵のたびに「,」が入ったので、予約の `0xE0` に改めた（contracts/kbd-encoding.md）。
 pub const RIGHT_FACE_MODIFIER: VirtualKey = VirtualKey {
     scan: 0x75,
-    vk: 0xC2,
+    vk: 0xE0,
 };
 /// 濁点用の仮想修飾キー M（R-03 の候補 1。方式は暫定）。
 pub const MARK_MODIFIER: VirtualKey = VirtualKey {
@@ -51,6 +54,13 @@ pub const DAKUTEN_KEY: VirtualKey = VirtualKey {
     scan: 0x62,
     vk: 0xC0,
 };
+/// 濁点・半濁点キーと一緒に押す Shift（左 Shift）。
+///
+/// Google 日本語入力は、かなロックなしでも文字がちょうど 1 つ出るキーしか受け付けない。ただし Shift を押していれば、
+/// Shift を外して数え直す。そこで濁点キーは Shift + M で送り、レイアウト DLL は英数の列を
+/// 「Shift + M では何も出さない（FR-012）、M だけなら JIS の文字（`@`・`[`）」にする（contracts/kbd-encoding.md）。
+pub const MARK_SHIFT: PhysicalKey = PhysicalKey::new(0x2A);
+
 /// 半濁点キー。VK は JIS の「[ ゜」キー（`VK_OEM_4`）と同じ。
 pub const HANDAKUTEN_KEY: VirtualKey = VirtualKey {
     scan: 0x63,
@@ -139,7 +149,7 @@ impl Encoder {
     /// 出力を、送るストロークの列にして `out` に追加する（contracts/kbd-encoding.md の「文字キー 1 打鍵のストローク列」）。
     ///
     /// - `Stroke` の押下（リピートも同じ）: 面の仮想修飾キーの押下 → 文字キーの押下 → 仮想修飾キーの解放 →
-    ///   （かなで濁音・半濁音なら）M の押下 → 濁点キーの押下 → M の解放 → 濁点キーの解放。
+    ///   （かなで濁音・半濁音なら）Shift の押下 → M の押下 → 濁点キーの押下 → M の解放 → Shift の解放 → 濁点キーの解放。
     /// - `Stroke` の解放: 文字キーの解放だけ。
     /// - `Pass`: そのまま。
     pub fn encode(&self, output: &Output, out: &mut Vec<RawStroke>) {
@@ -170,9 +180,11 @@ impl Encoder {
                 if let Some(mark) = mark {
                     let mark = mark_key(mark).key();
                     out.extend([
+                        RawStroke::press(MARK_SHIFT),
                         RawStroke::press(MARK_MODIFIER.key()),
                         RawStroke::press(mark),
                         RawStroke::release(MARK_MODIFIER.key()),
+                        RawStroke::release(MARK_SHIFT),
                         RawStroke::release(mark),
                     ]);
                 }
@@ -221,6 +233,28 @@ mod tests {
             for b in &modifiers[i + 1..] {
                 assert_ne!(a.vk, b.vk);
             }
+        }
+    }
+
+    #[test]
+    /// 面の仮想修飾キーの VK は、contracts/kbd-encoding.md の条件を満たす。
+    fn face_modifier_vks_avoid_known_uses() {
+        for m in [LEFT_FACE_MODIFIER, RIGHT_FACE_MODIFIER, MARK_MODIFIER] {
+            // PowerShell（PSReadLine）が「@」を入れない OEM の範囲
+            assert!((0xBA..=0xE2).contains(&m.vk), "{:#04x}", m.vk);
+            // Google 日本語入力が読点（テンキーの ,）とみなす VK_ABNT_C2
+            assert_ne!(m.vk, 0xC2);
+            // ゲームパッドのボタン
+            assert!(!(0xC3..=0xDA).contains(&m.vk), "{:#04x}", m.vk);
+            // JIS キーボードで使う OEM の VK（; : , - . / @ [ ¥ ] ^ ろ）
+            assert!(
+                ![
+                    0xBA, 0xBB, 0xBC, 0xBD, 0xBE, 0xBF, 0xC0, 0xDB, 0xDC, 0xDD, 0xDE, 0xE2
+                ]
+                .contains(&m.vk),
+                "{:#04x}",
+                m.vk
+            );
         }
     }
 }

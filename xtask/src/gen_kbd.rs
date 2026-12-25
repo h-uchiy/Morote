@@ -54,8 +54,10 @@ const KANALOK: u8 = 0x08;
 /// - Alt を含む組と、仮想修飾キーを 2 つ以上含む組は何も出さない。
 /// - Shift か Ctrl を含むときは、仮想修飾キーを無視して kbd106.dll と同じ列にする
 ///   （判定は Shift などを押している間は変換しないので、通常は起きない）。
-/// - かなロックなし（英数）: L・R は無視する（FR-012）。M は何も出さない（濁点キーは英数で何も出さない）。
+/// - かなロックなし（英数）: L・R・M は無視する（FR-012）。
 /// - かなロック: L・R・M はそれぞれの面の列。
+/// - Shift + M: かなロックなら濁点の列、英数なら何も出さない。常駐部は濁点キーを Shift + M で送るので、英数では濁点キーが何も出さない。
+///   M だけの英数の列（JIS の文字）は、Google 日本語入力が Shift を外して数え直すときのためにある（contracts/kbd-encoding.md）。
 pub fn mod_number(bits: u8) -> u8 {
     use column::*;
     let shift = bits & KBDSHIFT != 0;
@@ -68,17 +70,17 @@ pub fn mod_number(bits: u8) -> u8 {
     if bits & KBDALT != 0 || faces.len() > 1 {
         return INVALID;
     }
+    let mark = faces.first() == Some(&MARK_BIT);
     match (shift, ctrl, kana) {
-        (false, false, false) => match faces.first() {
-            Some(&b) if b == MARK_BIT => INVALID,
-            _ => BASE,
-        },
+        (false, false, false) => BASE,
         (false, false, true) => match faces.first() {
             None => KANA,
             Some(&b) if b == LEFT_FACE_BIT => KANA_LEFT,
             Some(&b) if b == RIGHT_FACE_BIT => KANA_RIGHT,
             Some(_) => KANA_MARK,
         },
+        (true, false, false) if mark => INVALID,
+        (true, false, true) if mark => KANA_MARK,
         (true, false, false) => SHIFT,
         (true, false, true) => KANA_SHIFT,
         (false, true, false) => CTRL,
@@ -383,13 +385,19 @@ mod tests {
     use morote_core::layout::nicola;
 
     #[test]
-    /// 英数では L・R を無視し、M は何も出さない。かなでは L・R・M がそれぞれの列になる。
+    /// 英数では L・R・M を無視する（Shift + M は何も出さない）。かなでは L・R・M がそれぞれの列になる。
     fn mod_number_maps_faces() {
         use column::*;
         assert_eq!(mod_number(0), BASE);
         assert_eq!(mod_number(LEFT_FACE_BIT), BASE);
         assert_eq!(mod_number(RIGHT_FACE_BIT), BASE);
-        assert_eq!(mod_number(MARK_BIT), INVALID);
+        // M だけ（英数）は JIS と同じ列、Shift + M（英数）は何も出さない、Shift + M（かな）は濁点の列（Google 日本語入力のため）
+        assert_eq!(mod_number(MARK_BIT), BASE);
+        assert_eq!(mod_number(KBDSHIFT | MARK_BIT), INVALID);
+        assert_eq!(mod_number(KBDKANA | KBDSHIFT | MARK_BIT), KANA_MARK);
+        // Shift と L・R は今までどおり kbd106.dll と同じ列
+        assert_eq!(mod_number(KBDSHIFT | RIGHT_FACE_BIT), SHIFT);
+        assert_eq!(mod_number(KBDKANA | KBDSHIFT | LEFT_FACE_BIT), KANA_SHIFT);
         assert_eq!(mod_number(KBDKANA), KANA);
         assert_eq!(mod_number(KBDKANA | LEFT_FACE_BIT), KANA_LEFT);
         assert_eq!(mod_number(KBDKANA | RIGHT_FACE_BIT), KANA_RIGHT);

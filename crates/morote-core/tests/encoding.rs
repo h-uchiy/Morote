@@ -1,8 +1,8 @@
 //! 符号化のテスト（tasks.md T024、contracts/kbd-encoding.md の「文字キー 1 打鍵のストローク列」）。
 
 use morote_core::encoding::{
-    DAKUTEN_KEY, Encoder, HANDAKUTEN_KEY, LEFT_FACE_MODIFIER, MARK_MODIFIER, RIGHT_FACE_MODIFIER,
-    RawStroke,
+    DAKUTEN_KEY, Encoder, HANDAKUTEN_KEY, LEFT_FACE_MODIFIER, MARK_MODIFIER, MARK_SHIFT,
+    RIGHT_FACE_MODIFIER, RawStroke,
 };
 use morote_core::judge::Output;
 use morote_core::key::{CHAR_KEYS, KeyAction, KeyEvent, PhysicalKey};
@@ -58,7 +58,8 @@ fn shifted_face_press_wraps_with_face_modifier() {
 }
 
 #[test]
-/// 濁音・半濁音の後に、M の押下 → 濁点キーの押下 → M の解放 → 濁点キーの解放 を送る（R-03 の候補 1）。
+/// 濁音・半濁音の後に、Shift の押下 → M の押下 → 濁点キーの押下 → M の解放 → Shift の解放 → 濁点キーの解放 を送る
+/// （R-03 の候補 1。Shift は Google 日本語入力のため。contracts/kbd-encoding.md）。
 fn voiced_kana_appends_mark_key() {
     let layout = nicola();
     let left = layout.face_for(Role::LeftThumb).unwrap();
@@ -68,6 +69,8 @@ fn voiced_kana_appends_mark_key() {
     let l = LEFT_FACE_MODIFIER.key();
     let d = DAKUTEN_KEY.key();
     let h = HANDAKUTEN_KEY.key();
+    let shift = PhysicalKey::from_name("LeftShift").unwrap();
+    assert_eq!(MARK_SHIFT, shift);
     // C02 右 =「じ」
     assert_eq!(
         encode(stroke(key("C02"), right, KeyAction::Press)),
@@ -75,9 +78,11 @@ fn voiced_kana_appends_mark_key() {
             press(r),
             press(key("C02")),
             release(r),
+            press(shift),
             press(m),
             press(d),
             release(m),
+            release(shift),
             release(d)
         ]
     );
@@ -88,9 +93,11 @@ fn voiced_kana_appends_mark_key() {
             press(l),
             press(key("B06")),
             release(l),
+            press(shift),
             press(m),
             press(h),
             release(m),
+            release(shift),
             release(h)
         ]
     );
@@ -118,15 +125,19 @@ fn every_key_and_face_follows_contract() {
             expected.extend(modifiers.iter().rev().map(|&m| release(m)));
             match char_of(layout, key, face_id, InputMode::Kana).and_then(|o| o.mark) {
                 Some(Mark::Dakuten) => expected.extend([
+                    press(MARK_SHIFT),
                     press(MARK_MODIFIER.key()),
                     press(DAKUTEN_KEY.key()),
                     release(MARK_MODIFIER.key()),
+                    release(MARK_SHIFT),
                     release(DAKUTEN_KEY.key()),
                 ]),
                 Some(Mark::Handakuten) => expected.extend([
+                    press(MARK_SHIFT),
                     press(MARK_MODIFIER.key()),
                     press(HANDAKUTEN_KEY.key()),
                     release(MARK_MODIFIER.key()),
+                    release(MARK_SHIFT),
                     release(HANDAKUTEN_KEY.key()),
                 ]),
                 None => {}

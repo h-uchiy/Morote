@@ -420,12 +420,14 @@ fn char_keys_follow_layout() {
         let jis = &JIS_KEYS[index];
         let alnum = Some(ch(jis.alnum));
         let alnum_shift = jis.alnum_shift.map(ch);
-        // 英数: 面によらず JIS 配列の英字・記号。濁点用の M では何も出さない
+        // 英数: 面によらず JIS 配列の英字・記号。濁点を送るときの Shift + M では何も出さない（FR-012）。
+        // M だけは JIS の文字（Google 日本語入力が Shift を外して数え直すため。contracts/kbd-encoding.md）
         assert_eq!(t.char(vk, 0), alnum, "{position}");
         assert_eq!(t.char(vk, SHIFT), alnum_shift, "{position}");
         assert_eq!(t.char(vk, LEFT_FACE_BIT), alnum, "{position} L");
         assert_eq!(t.char(vk, RIGHT_FACE_BIT), alnum, "{position} R");
-        assert_eq!(t.char(vk, MARK_BIT), None, "{position} M");
+        assert_eq!(t.char(vk, MARK_BIT), alnum, "{position} M");
+        assert_eq!(t.char(vk, SHIFT | MARK_BIT), None, "{position} Shift M");
         // 英数で Shift があれば、L・R によらず Shift 側（FR-008、FR-012。T049）
         assert_eq!(
             t.char(vk, SHIFT | LEFT_FACE_BIT),
@@ -468,6 +470,11 @@ fn char_keys_follow_layout() {
             None
         };
         assert_eq!(t.char(vk, KANA | MARK_BIT), mark, "{position} かな M");
+        assert_eq!(
+            t.char(vk, KANA | SHIFT | MARK_BIT),
+            mark,
+            "{position} かな Shift M"
+        );
         // 仮想修飾キーを 2 つ重ねた組は何も出さない
         assert_eq!(
             t.char(vk, KANA | LEFT_FACE_BIT | RIGHT_FACE_BIT),

@@ -3,7 +3,9 @@
 //! 判定と符号化を通したストロークが返ること（T025）と、切替・緊急脱出・一括解放の状態（T043、data-model.md §8）を確かめる。
 
 use morote_core::config::Config;
-use morote_core::encoding::{DAKUTEN_KEY, MARK_MODIFIER, RIGHT_FACE_MODIFIER, RawStroke};
+use morote_core::encoding::{
+    DAKUTEN_KEY, MARK_MODIFIER, MARK_SHIFT, RIGHT_FACE_MODIFIER, RawStroke,
+};
 use morote_core::key::{KeyAction, KeyEvent, PhysicalKey};
 use morote_core::layout::nicola;
 use morote_core::session::{Control, Session, SessionState};
@@ -67,9 +69,11 @@ fn thumb_then_char_encodes_face_and_mark() {
             RawStroke::press(r),
             RawStroke::press(key("C02")),
             RawStroke::release(r),
+            RawStroke::press(MARK_SHIFT),
             RawStroke::press(m),
             RawStroke::press(d),
             RawStroke::release(m),
+            RawStroke::release(MARK_SHIFT),
             RawStroke::release(d),
         ]
     );
