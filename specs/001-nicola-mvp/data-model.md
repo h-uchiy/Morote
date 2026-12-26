@@ -122,7 +122,7 @@ t1・t2 の定義は FR-005 と同じである。T は判定時間。
 | `log.debug` | 真偽値 | `false` | — 。`true` で判定の状態遷移を記録する（FR-026） |
 | `judge.repeat` | 真偽値 | `true` | — 。`false` で文字キーをリピートさせず、離したときに確定する（[003](../003-dedicated-thumb-shift/plan.md)） |
 | `thumb.single_stroke` | 真偽値 | `true` | — 。`false` で親指キーの単独打鍵を届けない（[003](../003-dedicated-thumb-shift/plan.md)） |
-| `input.method` | 文字列 | `"interception"` | `"interception"` か `"hook"`。入出力の方式（[004](../004-keyboard-hook/plan.md)）。エンジンは使わない。起動し直すと反映される |
+| `input.method` | 文字列 | `"hook"` | `"hook"` か `"interception"`（2026-12-27 に既定を `"hook"` に改めた）。入出力の方式（[004](../004-keyboard-hook/plan.md)）。エンジンは使わない。起動し直すと反映される |
 
 - 緊急脱出のキー操作（`LeftCtrl + RightCtrl + Esc`）は設定に含めない（FR-024）。
 - 誤りがあれば、直前の有効な設定を保ったまま、誤りの行番号と内容をログに記録する（FR-021）。

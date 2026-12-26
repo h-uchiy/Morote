@@ -1,7 +1,7 @@
 # Morote の導入と使い方
 
 Morote は、Windows 11 で NICOLA 配列（親指シフト）を入力するための常駐ソフトです。
-キー入力を Interception のドライバ（または Windows のキーボードフック）で受け取り、同時打鍵を判定して、独自のキーボードレイアウトで文字にします。
+キー入力を Windows のキーボードフック（または Interception のドライバ）で受け取り、同時打鍵を判定して、独自のキーボードレイアウトで文字にします。
 
 > MVP の試験版です。おかしくなったら、**左 Ctrl + 右 Ctrl + Esc**（緊急脱出）で終了できます。
 > それでも止まらなくなったら、タスクマネージャーで `morotew.exe`（コンソールから起動したときは `morote.exe`）を終了させてください（終了すればキー入力は元に戻ります）。
@@ -9,19 +9,18 @@ Morote は、Windows 11 で NICOLA 配列（親指シフト）を入力するた
 ## 必要なもの
 
 - Windows 11（x64）、日本語 106/109 キーボード
-- Microsoft IME（かな入力）
-- [Interception](https://github.com/oblitum/Interception/releases)（Morote には同梱していません。Interception のライセンスに従って入手してください）。
-  キーボードフックの方式（下の「Interception を使わない」）にするときは要りません
+- Microsoft IME か Google 日本語入力（かな入力）
+- Interception は要りません（Interception の方式を選ぶときだけ要ります。下の「Interception を使う」）
 
 ## 導入
 
-1. **Interception のドライバを導入する。** 配布物を展開し、管理者の PowerShell で `command line installer\install-interception.exe /install` を実行して、Windows を再起動します。
-2. **Morote を置く。** zip を展開したフォルダ（以下、Morote のフォルダ）に、Interception の配布物の `library\x64\interception.dll` をコピーします。
-   Morote のフォルダには `morote.exe`、`morotew.exe`、`kbdmorote.dll`、`interception.dll` がそろいます。
-3. **ほかの配列変換ソフトを止める。** 紅皿などのキーフック型のソフトや、親指の友 Mk-2 のように独自のレイアウトを導入するソフトは、止めるか外してください。
+1. **Morote を置く。** zip を、管理者でなければ書き換えられない場所（例: `C:\Program Files\Morote`）に展開します（以下、Morote のフォルダ）。
+   Morote を管理者として起動するので、利用者が書き換えられる場所（ダウンロードのフォルダなど）には置かないでください。
+   Morote のフォルダには `morote.exe`、`morotew.exe`、`kbdmorote.dll` がそろいます。
+2. **ほかの配列変換ソフトを止める。** 紅皿などのキーフック型のソフトや、親指の友 Mk-2 のように独自のレイアウトを導入するソフトは、止めるか外してください。
    別のレイアウトが導入されたままだと、それが「元の値」として保存され、Morote を削除したときにそれに戻ります。
-4. **独自のレイアウトを導入する。** 管理者の PowerShell で、Morote のフォルダの `morote.exe layout install` を実行し、Windows を再起動します。
-5. **IME を「かな入力」にする。** タスクバーの「あ」を右クリックし、「かな入力」をオンにします。
+3. **独自のレイアウトを導入する。** 管理者の PowerShell で、Morote のフォルダの `morote.exe layout install` を実行し、Windows を再起動します。
+4. **IME を「かな入力」にする。** タスクバーの「あ」を右クリックし、「かな入力」をオンにします。
 
 ## 使い方
 
@@ -66,7 +65,7 @@ Morote には、起動のしかたが 2 つあります。中身（判定、設�
 - 設定ファイルに誤りがあるとき（直前の設定のまま動きます。誤りの行と列が通知とログに出ます）
 - 内部のエラーで変換を止めたとき（アイコンが橙の三角になります）
 
-起動できないとき（Interception がない、レイアウトが有効でない、すでに動いている）は、メッセージが出ます。閉じると終わります。
+起動できないとき（レイアウトが有効でない、すでに動いている、Interception の方式で Interception がない）は、メッセージが出ます。閉じると終わります。
 対処は「[うまくいかないとき](#うまくいかないとき)」を見てください。
 
 ### コンソール版
@@ -88,11 +87,12 @@ Morote には自動で起動する仕組みがありません。使う場合は�
 
 ### タスク スケジューラに登録する
 
-管理者の権限で起動する必要があるときは、こちらを使います。
+管理者として実行中のアプリ（管理者のターミナルなど）にも変換を効かせるには、こちらで「最上位の特権で実行する」をオンにします
+（キーボードフックの方式では、Morote を管理者として起動しないと、管理者として実行中のアプリには効きません。Windows の仕様。管理者でなく起動すると、通知とログで知らせます）。
 
 1. スタートメニューで「タスク スケジューラ」を開き、右側の「タスクの作成」を選びます。
 2. 「全般」タブ: 名前を「Morote」にし、「ユーザーがログオンしているときのみ実行する」を選びます。
-   キーボードフックの方式（下の「Interception を使わない」）で、管理者として実行中のアプリにも効かせるときは、「最上位の特権で実行する」もオンにします。
+   「最上位の特権で実行する」もオンにします。
 3. 「トリガー」タブ: 「新規」→「タスクの開始」を「ログオン時」にします。
 4. 「操作」タブ: 「新規」→「プログラム/スクリプト」に `morotew.exe` の場所を入れます。引数は要りません。
    「開始」には Morote のフォルダを入れます。
@@ -114,7 +114,7 @@ Morote には自動で起動する仕組みがありません。使う場合は�
 | `thumb.left`、`thumb.right` | 親指キーに使うキー | `Muhenkan`、`Henkan` |
 | `thumb.single_stroke` | 親指キーを単独で打鍵したとき、変換・無変換を届けるか | `true` |
 | `toggle.keys` | 変換の切替のキー操作（2〜4 個） | `["LeftCtrl", "RightCtrl", "F12"]` |
-| `input.method` | キー入力の受け取り方（`"interception"` か `"hook"`。下の「Interception を使わない」）。変更は起動し直すと反映されます | `"interception"` |
+| `input.method` | キー入力の受け取り方（`"hook"` か `"interception"`。下の「Interception を使う」）。変更は起動し直すと反映されます | `"hook"` |
 | `log.debug` | 判定の詳しい記録を残すか | `false` |
 
 - 書き方に誤りがあると、その変更は使わず、直前の設定のまま動きます（誤りの行番号はログに出ます。アイコン版では通知でも知らせます）。
@@ -148,36 +148,39 @@ repeat = false
   変換・無変換は届きません（文字キーを離してから押せば届きます）。
 - v0.1.0-alpha.3 の `judge.unlimited` はなくなりました。設定ファイルに残っていると誤りになるので、消すか、`repeat = false` に書き換えてください。
 
-### Interception を使わない（キーボードフック）
+### Interception を使う
 
-Interception のドライバには、キーボードの抜き差しや Bluetooth キーボードの再接続を繰り返すと、キーボードがまったく効かなくなる不具合があります
-（ドライバが数えるキーボードの数が上限に達するため。ログオンの画面でも効かなくなり、スクリーン キーボードでしか操作できなくなります）。
-Bluetooth キーボードを使うときなどは、Windows のキーボードフックで受け取る方式にできます。
+既定では、キー入力を Windows のキーボードフックで受け取ります。Interception のドライバで受け取る方式にもできます。
 
 ```toml
 [input]
-method = "hook"
+method = "interception"
 ```
 
-1. 設定ファイルに上の 2 行を書き、Morote を起動し直します（動いている間に書き換えても、方式は変わりません）。
-2. **管理者として起動します。** 管理者として動いていないと、管理者として実行中のアプリ（管理者のターミナルなど）には変換が効きません
-   （Windows の仕様。起動したときに通知とログで知らせます）。ログオン時に管理者として起動するには、上の「タスク スケジューラに登録する」で「最上位の特権で実行する」をオンにします。
-3. **Interception のドライバを削除します。** 不具合はドライバそのものにあるので、Morote を止めていても、ドライバが入っている限り起きます。
-   管理者の PowerShell で `install-interception.exe /uninstall` を実行し、Windows を再起動します（`interception.dll` は残しておいても使いません）。
+1. **Interception のドライバを導入する。** [Interception](https://github.com/oblitum/Interception/releases) の配布物を展開し、
+   管理者の PowerShell で `command line installer\install-interception.exe /install` を実行して、Windows を再起動します。
+   Interception は Morote に同梱していません。非商用は無償で、商用で使うには Interception の商用ライセンスが必要です。
+2. **`interception.dll` を置く。** 配布物の `library\x64\interception.dll` を、Morote のフォルダにコピーします。
+3. 設定ファイルに上の 2 行を書き、Morote を起動し直します（動いている間に書き換えても、方式は変わりません）。
+
+> **注意**: Interception のドライバには、キーボードの抜き差しや Bluetooth キーボードの再接続を繰り返すと、キーボードがまったく効かなくなる不具合があります
+> （ドライバが数えるキーボードの数が上限に達するため。ログオンの画面でも効かなくなり、スクリーン キーボードでしか操作できなくなります）。
+> 不具合はドライバそのものにあるので、Morote を止めていても、ドライバが入っている限り起きます。
+> 使わなくなったら、管理者の PowerShell で `install-interception.exe /uninstall` を実行し、Windows を再起動してドライバを削除してください。
 
 方式による違い:
 
-| | Interception（既定） | キーボードフック |
+| | キーボードフック（既定） | Interception |
 |---|---|---|
-| ドライバ | 要る | 要らない |
-| 管理者として実行中のアプリ | Morote を管理者として起動しなくても効く | Morote を管理者として起動すると効く |
-| UAC の確認の画面 | Morote が受け取る | 受け取れない（通常の JIS 配列になる） |
-| ログオンの画面、Ctrl+Alt+Del の画面 | 効かない（Morote が動いていない） | 効かない |
+| ドライバ | 要らない | 要る（別に入手する） |
+| 管理者として実行中のアプリ | Morote を管理者として起動すると効く | Morote を管理者として起動しなくても効く |
+| UAC の確認の画面 | 受け取れない（通常の JIS 配列になる） | Morote が受け取る |
+| ログオンの画面、Ctrl+Alt+Del の画面 | 効かない | 効かない（Morote が動いていない） |
 | スクリーン キーボードなど、ソフトが送ったキー入力 | 変換しない | 変換しない |
 
 - キーボードフックの方式で Ctrl+Alt+Del の画面や UAC の確認から戻った後、文字がそのまま英字で出るなどおかしいときは、Ctrl と Alt を一度押して離してください
   （その画面で離したキーを、Morote は受け取れないため）。
-- Interception に戻すときは、`method = "interception"` にするか `[input]` を消し、ドライバを導入し直して再起動します。
+- キーボードフックに戻すときは、`method = "hook"` にするか `[input]` を消して、起動し直します。
 
 ## ログ
 
@@ -193,9 +196,9 @@ method = "hook"
 |---|---|
 | かなではなく英字が出るアプリがある | そのアプリで IME がローマ字入力になっていないか |
 | 親指シフトの「/」が「・」になる | IME の設定（「全般」→「記号」）を「「」／」などにする |
-| 起動すると「Interception」の案内が出て終わる（終了コード 3） | 導入の 1・2（ドライバの導入と再起動、`interception.dll` の置き場所）。キーボードフックの方式にしたなら、`input.method` の綴り |
-| キーボードがまったく効かなくなった（Bluetooth キーボードなど） | Interception のドライバの不具合。スクリーン キーボードで操作し、「Interception を使わない」の手順でドライバを削除する |
-| 管理者として実行中のアプリで変換されない（キーボードフックの方式） | Morote を管理者として起動したか（「Interception を使わない」の 2） |
+| 起動すると「Interception」の案内が出て終わる（終了コード 3） | `input.method = "interception"` にしたなら、「Interception を使う」の 1・2（ドライバの導入と再起動、`interception.dll` の置き場所） |
+| キーボードがまったく効かなくなった（Bluetooth キーボードなど） | Interception のドライバの不具合。スクリーン キーボードで操作し、「Interception を使う」の注意の手順でドライバを削除する |
+| 管理者として実行中のアプリで変換されない（キーボードフックの方式） | Morote を管理者として起動したか（「タスク スケジューラに登録する」） |
 | 起動すると「再起動」の案内が出て終わる（終了コード 4） | 導入の 4 の後に再起動したか |
 | 「管理者権限が必要」と出る（終了コード 5） | `layout install`・`layout uninstall` は管理者の PowerShell で実行する |
 | 「すでに動いています」と出て終わる（終了コード 6） | ほかのコンソールの `morote run` か、通知領域のアイコン版が動いていないか |
@@ -203,14 +206,16 @@ method = "hook"
 
 ## 更新
 
-新しい版の zip を展開し、`interception.dll` を同じようにコピーします。
+新しい版の zip を同じ場所に展開します（Interception の方式では、`interception.dll` も同じようにコピーします）。
+
+> v0.1.0-alpha.6 から、入力の方式の既定がキーボードフックになりました。Interception を使い続けるには、設定ファイルに `[input]` の `method = "interception"` を書いてください。
 リリースノートに「レイアウト DLL の変更あり」と書かれている版では、管理者の PowerShell で `morote.exe layout install` を実行し、Windows を再起動してください。
 
 ## 削除
 
 1. 管理者の PowerShell で `morote.exe layout uninstall` を実行し、Windows を再起動します（導入前のレイアウトに戻ります）。
 2. Morote のフォルダを削除します。
-3. Interception も不要なら、`install-interception.exe /uninstall` を実行して再起動します。
+3. Interception を導入していたら、`install-interception.exe /uninstall` を実行して再起動します（「Interception を使う」の注意）。
 
 ## 注意
 

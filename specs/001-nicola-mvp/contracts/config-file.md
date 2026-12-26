@@ -45,10 +45,11 @@ single_stroke = true
 keys = ["LeftCtrl", "RightCtrl", "F12"]
 
 [input]
-# キー入力の取得と注入の方式。"interception"（Interception のドライバ）か "hook"（Windows のキーボードフック）。
-# "hook" では Interception は要らない。管理者として実行中のアプリにも効かせるには、Morote を管理者として動かす。
+# キー入力の取得と注入の方式。"hook"（Windows のキーボードフック）か "interception"（Interception のドライバ）。
+# "hook" では、管理者として実行中のアプリにも効かせるには、Morote を管理者として動かす。
+# "interception" には、別に入手する Interception のドライバと interception.dll が要る。
 # 変更は、Morote を起動し直すと反映される。
-method = "interception"
+method = "hook"
 
 [log]
 # true にすると、判定エンジンの状態遷移を詳細レベルで記録する（誤判定や暴走の調査用）。

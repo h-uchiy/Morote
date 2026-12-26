@@ -225,23 +225,17 @@ fn judge_unlimited_is_removed_with_guidance() {
 }
 
 #[test]
-/// 入出力の方式は省略すると Interception。"hook" でキーボードフック（004 の FR-001）。
-fn input_method_defaults_to_interception() {
-    assert_eq!(Config::default().input.method, InputMethod::Interception);
-    assert_eq!(parse("").unwrap().input.method, InputMethod::Interception);
+/// 入出力の方式は省略するとキーボードフック。"interception" で Interception（004 の FR-001。2026-12-27 に既定を改めた）。
+fn input_method_defaults_to_hook() {
+    assert_eq!(Config::default().input.method, InputMethod::Hook);
+    assert_eq!(parse("").unwrap().input.method, InputMethod::Hook);
+    assert_eq!(parse("[input]\n").unwrap().input.method, InputMethod::Hook);
     assert_eq!(
-        parse("[input]\n").unwrap().input.method,
-        InputMethod::Interception
+        parse("[input]\nmethod = \"hook\"").unwrap().input.method,
+        InputMethod::Hook
     );
-    assert_eq!(
-        parse("[input]\nmethod = \"interception\"")
-            .unwrap()
-            .input
-            .method,
-        InputMethod::Interception
-    );
-    let config = parse("[input]\nmethod = \"hook\"").unwrap();
-    assert_eq!(config.input.method, InputMethod::Hook);
+    let config = parse("[input]\nmethod = \"interception\"").unwrap();
+    assert_eq!(config.input.method, InputMethod::Interception);
     // ほかの設定は変わらない
     assert_eq!(config.judge_config(), Config::default().judge_config());
 }

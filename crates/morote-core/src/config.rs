@@ -43,10 +43,11 @@ single_stroke = true
 keys = ["LeftCtrl", "RightCtrl", "F12"]
 
 [input]
-# キー入力の取得と注入の方式。"interception"（Interception のドライバ）か "hook"（Windows のキーボードフック）。
-# "hook" では Interception は要らない。管理者として実行中のアプリにも効かせるには、Morote を管理者として動かす。
+# キー入力の取得と注入の方式。"hook"（Windows のキーボードフック）か "interception"（Interception のドライバ）。
+# "hook" では、管理者として実行中のアプリにも効かせるには、Morote を管理者として動かす。
+# "interception" には、別に入手する Interception のドライバと interception.dll が要る。
 # 変更は、Morote を起動し直すと反映される。
-method = "interception"
+method = "hook"
 
 [log]
 # true にすると、判定エンジンの状態遷移を詳細レベルで記録する（誤判定や暴走の調査用）。
@@ -105,10 +106,10 @@ pub struct InputSettings {
 /// 入出力の方式（キー入力の取得と注入）。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum InputMethod {
-    /// Interception のドライバ（既定）
-    #[default]
+    /// Interception のドライバ
     Interception,
-    /// Windows の低水準キーボードフックと `SendInput`
+    /// Windows の低水準キーボードフックと `SendInput`（既定。2026-12-27 に Interception から改めた）
+    #[default]
     Hook,
 }
 
@@ -171,7 +172,7 @@ impl Default for Config {
                 keys: vec![key("LeftCtrl"), key("RightCtrl"), key("F12")],
             },
             input: InputSettings {
-                method: InputMethod::Interception,
+                method: InputMethod::Hook,
             },
             log: LogSettings { debug: false },
         }
