@@ -46,9 +46,9 @@ Rust のクレートは足さない（`windows-sys` に `Win32_System_Applicatio
 |---|---|---|---|
 | `PrepareData` | 即時 | 導入・削除の初め | `UserSID`、`AUTOSTART`、導入前にレイアウトが入っていたか、ほかの独自レイアウトの有無を調べ、遅延のアクションの `CustomActionData` を作る |
 | `StopMorote` | 遅延（システム） | ファイルの置き換え・削除の前 | `Global\Morote.Stop` を立て、最大 5 秒待ち、終わらなければ強制終了（R-05） |
-| `LayoutInstall` / `LayoutInstallRollback` | 遅延 / 巻き戻し | ファイルを置いた後 | レイアウトの導入。変えたときだけ再起動を要求。巻き戻しは、導入前に入っていなかったときだけ外す（R-03） |
+| `LayoutInstall` / `LayoutInstallRollback` | 遅延 / 巻き戻し | ファイルを置いた後 | レイアウトの導入。変えたときだけ、画面なしなら再起動を要求（3010）、画面ありなら終わりの画面でサインアウトを案内（R-07）。巻き戻しは、導入前に入っていなかったときだけ外す（R-03） |
 | `TaskRegister` / `TaskRegisterRollback` | 遅延 / 巻き戻し | 新しく導入するとき、`AUTOSTART=1` | 導入した利用者のタスクを登録（R-04） |
-| `LayoutUninstall` | 遅延 | 削除（更新のための削除を除く） | レイアウトを導入前に戻し、再起動を要求 |
+| `LayoutUninstall` | 遅延 | 削除（更新のための削除を除く） | レイアウトを導入前に戻し、`LayoutInstall` と同じくサインアウトを案内（画面なしは 3010） |
 | `TaskUnregister` | 遅延 | 削除（同上） | `\Morote\` のタスクをすべて消す |
 | `RestartMorote` | 遅延 | 更新の終わり | 止めた Morote がタスクのものなら `schtasks /Run` |
 
@@ -95,7 +95,7 @@ docs/install.md、docs/versioning.md、README.md、docs/handoff.md
 
 ## 進め方
 
-1. **spike**（R-07）: サインアウトで足りるかを利用者の PC で確かめる。結果で、終わりの案内と再起動の要求の扱いを決める。
+1. **spike**（R-07）: サインアウトで足りることを確かめた（2026-12-27）。画面ありではサインアウトを案内し、画面なしでは 3010 で知らせる。
 2. 純粋な関数のテストと実装（版、XML、再起動の判断、`CustomActionData`）。
 3. 常駐部の停止のイベント。
 4. カスタムアクションの DLL。
