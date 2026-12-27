@@ -33,13 +33,13 @@ use windows_sys::Win32::UI::Shell::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CW_USEDEFAULT, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon,
-    DestroyMenu, DestroyWindow, DispatchMessageW, GetMessageW, HICON, KillTimer, MB_ICONERROR,
-    MB_ICONWARNING, MB_OK, MB_SETFOREGROUND, MB_TOPMOST, MESSAGEBOX_STYLE, MF_GRAYED, MF_SEPARATOR,
-    MF_STRING, MSG, MessageBoxW, PostMessageW, PostQuitMessage, RegisterClassExW,
-    RegisterWindowMessageW, SM_CXSMICON, SW_SHOWNORMAL, SetForegroundWindow, SetTimer,
-    TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx, TranslateMessage, WM_APP, WM_CONTEXTMENU,
-    WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ENDSESSION, WM_NULL, WM_QUERYENDSESSION,
-    WM_SETTINGCHANGE, WM_TIMER, WNDCLASSEXW, WS_OVERLAPPEDWINDOW,
+    DestroyMenu, DestroyWindow, DispatchMessageW, ENDSESSION_CLOSEAPP, GetMessageW, HICON,
+    KillTimer, MB_ICONERROR, MB_ICONWARNING, MB_OK, MB_SETFOREGROUND, MB_TOPMOST, MESSAGEBOX_STYLE,
+    MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, MessageBoxW, PostMessageW, PostQuitMessage,
+    RegisterClassExW, RegisterWindowMessageW, SM_CXSMICON, SW_SHOWNORMAL, SetForegroundWindow,
+    SetTimer, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx, TranslateMessage, WM_APP,
+    WM_CONTEXTMENU, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ENDSESSION, WM_NULL,
+    WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSEXW, WS_OVERLAPPEDWINDOW,
 };
 
 use crate::backend::{Command, ExitReason, StateObserver};
@@ -67,6 +67,11 @@ const ID_EXIT: usize = 4;
 /// 「終了」の後、変換のスレッドが戻るのを待つ上限のタイマー。
 const EXIT_TIMER: usize = 1;
 const EXIT_TIMEOUT_MS: u32 = 3000;
+/// アイコンを登録できなかったとき（ログオンの直後でエクスプローラーが応答しきれないときなど）に、登録し直すタイマー。
+const ICON_RETRY_TIMER: usize = 2;
+const ICON_RETRY_MS: u32 = 2000;
+/// 登録し直す回数の上限（2 分）。その後は、エクスプローラーが起動し直したとき（`TaskbarCreated`）に登録する。
+const ICON_RETRY_LIMIT: u32 = 60;
 /// Windows の終了・サインアウトと、画面の異常のときに、変換のスレッドが戻るのを待つ上限（research.md R-11）。
 const END_WAIT: Duration = Duration::from_secs(2);
 
@@ -93,6 +98,8 @@ struct Tray {
     /// エクスプローラーが起動し直したときに届くメッセージ（FR-008）
     taskbar_created: u32,
     icon_added: bool,
+    /// アイコンを登録し直した回数（登録できたら 0 に戻す）。
+    icon_retries: u32,
 }
 
 /// 状態ごとのアイコン（画面の拡大率に合わせた大きさ）。
@@ -300,6 +307,7 @@ fn run_tray(prepared: Prepared) -> u8 {
         reason: None,
         taskbar_created,
         icon_added: false,
+        icon_retries: 0,
     };
     let _installer_stop = {
         let hwnd = hwnd as isize;
@@ -409,9 +417,31 @@ impl Tray {
         let mut data = self.icon_data();
         // SAFETY: data は有効。
         if unsafe { Shell_NotifyIconW(NIM_ADD, &data) } == 0 {
-            tracing::warn!("通知領域にアイコンを登録できません");
             self.icon_added = false;
+            if self.icon_retries < ICON_RETRY_LIMIT {
+                if self.icon_retries == 0 {
+                    tracing::warn!("通知領域にアイコンを登録できません。しばらく登録し直します");
+                }
+                self.icon_retries += 1;
+                // SAFETY: 自分のウィンドウのタイマー。同じ番号なら置き換わる。
+                unsafe { SetTimer(self.hwnd, ICON_RETRY_TIMER, ICON_RETRY_MS, None) };
+            } else {
+                tracing::warn!(
+                    "通知領域にアイコンを登録できません（エクスプローラーが起動し直したときに登録します）"
+                );
+                // SAFETY: 自分のウィンドウのタイマー。
+                unsafe { KillTimer(self.hwnd, ICON_RETRY_TIMER) };
+            }
             return;
+        }
+        if self.icon_retries > 0 {
+            tracing::info!(
+                "通知領域にアイコンを登録しました（{} 回目）",
+                self.icon_retries + 1
+            );
+            // SAFETY: 自分のウィンドウのタイマー。
+            unsafe { KillTimer(self.hwnd, ICON_RETRY_TIMER) };
+            self.icon_retries = 0;
         }
         // 右クリックとキーボードの操作で WM_CONTEXTMENU を受ける（FR-010）
         data.Anonymous.uVersion = NOTIFYICON_VERSION_4;
@@ -571,15 +601,30 @@ fn handle_message(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESU
             0
         }
         // Windows の終了・サインアウト（research.md R-11）
+        WM_TIMER if wparam == ICON_RETRY_TIMER => {
+            with_tray(|t| {
+                if !t.icon_added {
+                    t.add_icon();
+                }
+            });
+            0
+        }
+        // Windows の終了・サインアウト（research.md R-11）と、Restart Manager の「閉じて」（lParam に ENDSESSION_CLOSEAPP。
+        // インストーラが使用中のファイルを調べたとき）。どちらでも、送ったキーを解放してから終わる。
+        // 終わらないと、Restart Manager は閉じられなかったとみなし、インストーラが再起動を求める（specs/005-installer）
         WM_QUERYENDSESSION => 1,
         WM_ENDSESSION => {
             if wparam != 0 {
-                tracing::info!("Windows の終了・サインアウトのため終わります");
+                if (lparam as u32) & ENDSESSION_CLOSEAPP != 0 {
+                    tracing::info!(
+                        "ほかのプログラム（インストーラなど）から閉じるよう求められたので終わります"
+                    );
+                } else {
+                    tracing::info!("Windows の終了・サインアウトのため終わります");
+                }
                 STOP.store(true, Ordering::SeqCst);
-                with_tray(|t| {
-                    t.wait_converter(END_WAIT);
-                    t.remove_icon();
-                });
+                with_tray(|t| t.wait_converter(END_WAIT));
+                finish(hwnd);
             }
             0
         }

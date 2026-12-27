@@ -50,6 +50,14 @@ description: "インストーラ の作業項目"
 - [x] T017 [US4] .github/workflows に MSI の結合テストを書く（Windows のランナー）: 画面なしで導入 → 3010 とファイル・レジストリ・タスク → 同じ版をもう一度 → 削除 → レジストリが導入前と同じ。失敗させた導入で巻き戻ること（research.md R-10）。手順は installer/test-msi.ps1、手動のワークフローは .github/workflows/msi-test.yml。失敗はテスト用のプロパティ `MOROTE_TEST_FAIL=1`（遅延のカスタムアクション `FailForTest`）で起こす。2026-12-27 にランナーで通った（3 回目。1 回目で、画面なしの 3010 と、元はなかった `LayerDriver JPN` の削除の不具合が見つかり直した）
 - [x] T018 [US4] .github/workflows/release.yml で MSI と SHA-256 を作り、下書きのリリースに置く
 
+## Phase 8: 実機の確認で見つかった不具合（2026-12-27、v0.1.0-alpha.6、利用者の別の PC）
+
+- [x] T022 画面ありの導入・削除で、サインアウトではなく再起動を求められる。ランナーの `/qr`（Morote が動いていない）では 0 なので、
+  動いている Morote を Restart Manager が閉じられないのが原因とみた（アイコン版は `WM_ENDSESSION` で変換を止めるだけで、プロセスを終えていなかった）。
+  `WM_ENDSESSION` で、キーを解放してから終わるようにした（`ENDSESSION_CLOSEAPP` はログに分けて書く）。installer/test-msi.ps1 に `/qr` の導入・削除（0 になる）を足した。手動の確認は T021
+- [x] T023 自動起動なしで、プロセスは動いているが「通知領域にアイコンを登録できません」になる。ログオンの直後などでエクスプローラーが応答しきれないとき、
+  登録し直していなかった。2 秒ごとに最大 2 分、登録し直すようにした。手動の確認は T021
+
 ## Phase 7: Polish
 
 - [x] T019 docs/install.md をインストーラ先の形に改める（FR-015）。docs/versioning.md に MSI の版、README、docs/handoff.md、THIRD-PARTY-NOTICES（WiX の部品を MSI に入れるなら）を更新する。THIRD-PARTY-NOTICES は変えていない（MSI に入る WiX の部品は、WixUI の画面と画像だけ。2026-12-27、利用者の判断で載せない）
