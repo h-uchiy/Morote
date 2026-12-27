@@ -221,3 +221,12 @@ pub extern "system" fn TaskUnregister(handle: MSIHANDLE) -> u32 {
         Ok(())
     })
 }
+
+/// 遅延（テスト用）: 必ず失敗する。プロパティ `MOROTE_TEST_FAIL=1` のときだけ、導入の最後に動かし、
+/// それまでの変更が巻き戻ることを確かめる（research.md R-10、SC-005）。
+#[unsafe(no_mangle)]
+pub extern "system" fn FailForTest(handle: MSIHANDLE) -> u32 {
+    run(handle, "FailForTest", |_| {
+        Err("テストのために失敗させました（MOROTE_TEST_FAIL=1）".into())
+    })
+}

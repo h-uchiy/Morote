@@ -1,0 +1,36 @@
+# インストーラ（MSI）の結合テストだけを、手動で動かす（specs/005-installer/research.md R-10）。
+# リリースのワークフローでも同じテストを動かす。使い捨ての Windows のランナーで、実際に導入・削除する
+name: MSI test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  msi:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo xtask build-msi
+      - name: MSI の結合テスト
+        run: |
+          $msi = Get-ChildItem target/msi/*.msi | Select-Object -First 1
+          ./installer/test-msi.ps1 -Msi $msi.FullName -LogDir msi-logs
+      - name: ログと MSI を置く
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: msi
+          path: |
+            msi-logs
+            target/msi/*.msi

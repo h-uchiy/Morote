@@ -1,5 +1,5 @@
-# リリース: タグ v* を push すると、ビルド・テストして、下書きのリリースに zip を置く（docs/versioning.md）
-# 手動で実行したとき（workflow_dispatch）は試し運転: リリースは作らず、zip をワークフローの成果物として置く
+# リリース: タグ v* を push すると、ビルド・テストして、下書きのリリースに zip と MSI を置く（docs/versioning.md）
+# 手動で実行したとき（workflow_dispatch）は試し運転: リリースは作らず、zip と MSI をワークフローの成果物として置く
 name: Release
 
 on:
@@ -38,9 +38,19 @@ jobs:
           "prerelease=$($version.Contains('-'))".ToLower() >> $env:GITHUB_OUTPUT
 
       - run: cargo xtask check-docs
-      - run: cargo xtask build-kbd
+      # リリースのビルド、レイアウト DLL、MSI（specs/005-installer）。.NET SDK はランナーに入っている
+      - run: cargo xtask build-msi
       - run: cargo test --workspace
-      - run: cargo build --release -p morote
+
+      # ランナーは使い捨てなので、実際に導入・削除して確かめる（specs/005-installer/research.md R-10）
+      - name: MSI の結合テスト
+        run: ./installer/test-msi.ps1 -Msi "target/msi/morote-${{ steps.version.outputs.version }}-windows-x64.msi" -LogDir dist/msi-logs
+      - name: MSI の結合テストのログを置く
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: msi-logs
+          path: dist/msi-logs
 
       # zip の時刻（DOS 形式）は時間帯を持たず、作った PC の現地時刻で書かれる。
       # ランナーは UTC なので、日本で展開すると 9 時間ずれる。zip を作る前に日本の時間帯にする
@@ -64,27 +74,31 @@ jobs:
           $zip.Dispose()
           $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  $name.zip" | Out-File -Encoding ascii "dist/$name.zip.sha256"
+          Copy-Item "target/msi/$name.msi" "dist/$name.msi"
+          $hash = (Get-FileHash "dist/$name.msi" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.msi" | Out-File -Encoding ascii "dist/$name.msi.sha256"
           "name=$name" >> $env:GITHUB_OUTPUT
 
       - name: リリースノートを作る
         run: |
           $tag = if ("${{ github.event_name }}" -eq "push") { "${{ github.ref_name }}" } else { "HEAD" }
           $previous = git describe --tags --abbrev=0 "$tag^" 2>$null
-          $notes = @("## Morote $tag", "")
+          $notes = @("## Morote $tag", "",
+                     "インストーラ（``.msi``）を実行すると、導入・更新できます（導入手順: https://github.com/h-uchiy/Morote/blob/$tag/docs/install.md ）。", "")
           if ($previous) {
             $paths = 'layouts', 'kbd', 'xtask/src', 'crates/morote-core/src/encoding.rs', 'crates/morote-core/src/jis.rs', 'crates/morote-core/src/layout.rs'
             $changed = git diff --name-only $previous $tag -- @paths
             if ($changed) {
-              $notes += "**レイアウト DLL の変更あり**: 更新したら、管理者の PowerShell で ``morote.exe layout install`` を実行し、Windows を再起動してください。"
+              $notes += "**レイアウト DLL の変更あり**: インストーラで更新したら、サインアウトしてサインインし直してください。zip 版では、管理者の PowerShell で ``morote.exe layout install`` を実行し、サインアウトしてサインインし直してください。"
             } else {
-              $notes += "レイアウト DLL の変更はありません（$previous から）。``morote.exe`` と ``morotew.exe`` を置き換えるだけで更新できます。"
+              $notes += "レイアウト DLL の変更はありません（$previous から）。インストーラで更新すると、Morote は起動し直します。zip 版は ``morote.exe`` と ``morotew.exe`` を置き換えるだけで更新できます。"
             }
             $notes += "", "### 変更", ""
             $notes += git log --format='- %s' "$previous..$tag"
           } else {
-            $notes += "最初のリリースです。導入の手順は zip の中の ``導入手順.md`` を見てください。"
+            $notes += "最初のリリースです。zip 版の導入の手順は、zip の中の ``導入手順.md`` を見てください。"
           }
-          $notes += "", "Interception は同梱していません。https://github.com/oblitum/Interception/releases から入手してください。"
+          $notes += "", "入力の方式の既定はキーボードフックです。Interception を使うときだけ、https://github.com/oblitum/Interception/releases から入手してください（同梱していません）。"
           $notes | Out-File -Encoding utf8 dist/notes.md
           Get-Content dist/notes.md
           exit 0 # 前のタグがないときの git describe の終了コードを残さない
@@ -96,6 +110,7 @@ jobs:
           name: ${{ steps.package.outputs.name }}
           path: |
             dist/*.zip
+            dist/*.msi
             dist/*.sha256
             dist/notes.md
 
@@ -105,7 +120,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $name = "${{ steps.package.outputs.name }}"
-          $options = @("${{ github.ref_name }}", "dist/$name.zip", "dist/$name.zip.sha256",
+          $options = @("${{ github.ref_name }}", "dist/$name.zip", "dist/$name.zip.sha256", "dist/$name.msi", "dist/$name.msi.sha256",
                        "--draft", "--title", "Morote ${{ github.ref_name }}", "--notes-file", "dist/notes.md")
           if ("${{ steps.version.outputs.prerelease }}" -eq "true") { $options += "--prerelease" }
           gh release create @options

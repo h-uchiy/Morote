@@ -47,8 +47,8 @@ description: "インストーラ の作業項目"
 
 ## Phase 6: User Story 4 - 画面なし (P2)
 
-- [ ] T017 [US4] .github/workflows に MSI の結合テストを書く（Windows のランナー）: 画面なしで導入 → 3010 とファイル・レジストリ・タスク → 同じ版をもう一度 → 削除 → レジストリが導入前と同じ。失敗させた導入で巻き戻ること（research.md R-10）
-- [ ] T018 [US4] .github/workflows/release.yml で MSI と SHA-256 を作り、下書きのリリースに置く
+- [x] T017 [US4] .github/workflows に MSI の結合テストを書く（Windows のランナー）: 画面なしで導入 → 3010 とファイル・レジストリ・タスク → 同じ版をもう一度 → 削除 → レジストリが導入前と同じ。失敗させた導入で巻き戻ること（research.md R-10）。手順は installer/test-msi.ps1、手動のワークフローは .github/workflows/msi-test.yml。失敗はテスト用のプロパティ `MOROTE_TEST_FAIL=1`（遅延のカスタムアクション `FailForTest`）で起こす。ランナーで動かすのは T021 の前に利用者が手動で行う
+- [x] T018 [US4] .github/workflows/release.yml で MSI と SHA-256 を作り、下書きのリリースに置く
 
 ## Phase 7: Polish
 
