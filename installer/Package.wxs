@@ -76,6 +76,7 @@
     <!-- テスト用: MOROTE_TEST_FAIL=1 のとき、導入の最後で失敗させ、巻き戻しを確かめる（installer/test-msi.ps1） -->
     <Property Id="MOROTE_TEST_FAIL" Secure="yes" />
     <CustomAction Id="FailForTest" BinaryRef="MoroteCA" DllEntry="FailForTest" Execute="deferred" Impersonate="no" />
+    <CustomAction Id="RequestReboot" BinaryRef="MoroteCA" DllEntry="RequestReboot" />
     <CustomAction Id="RestartMorote" BinaryRef="MoroteCA" DllEntry="RestartMorote" Execute="deferred" Impersonate="no" Return="ignore" />
 
     <InstallExecuteSequence>
@@ -97,6 +98,8 @@
       <!-- 導入・更新で止めた Morote を起動し直す（US3-1） -->
       <Custom Action="RestartMorote" Before="InstallFinalize" Condition="NOT REMOVE~=&quot;ALL&quot;" />
       <Custom Action="FailForTest" After="RestartMorote" Condition="MOROTE_TEST_FAIL=&quot;1&quot;" />
+      <!-- 遅延のアクションが残した印を見て、再起動の要求にする（画面なしで 3010。research.md R-07） -->
+      <Custom Action="RequestReboot" After="InstallFinalize" />
     </InstallExecuteSequence>
 
     <UIRef Id="MoroteUI" />

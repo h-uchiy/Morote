@@ -69,7 +69,7 @@ impl Session {
         }
     }
 
-    /// 終わったときに再起動が要ることにする（画面なしでは終了コード 3010 になる）。
+    /// 終わったときに再起動が要ることにする（画面なしでは終了コード 3010 になる）。即時のカスタムアクションからだけ効く。
     pub fn request_reboot(self) {
         // SAFETY: ハンドルに対して状態を立てるだけ。
         unsafe { MsiSetMode(self.0, MSIRUNMODE_REBOOTATEND, 1) };

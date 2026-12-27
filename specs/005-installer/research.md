@@ -89,6 +89,8 @@
   - 画面ありでは、Windows Installer の再起動の要求を使わない（使うと「今すぐ再起動しますか」と尋ねてしまう）。終わりの画面で、サインアウトが要ることを案内する。
   - 画面なしでは、終了コード 3010（再起動が必要）で知らせる。再起動でも反映されるので、winget や管理者の手順と食い違わない。
     遅延のカスタムアクションは、画面の水準（`UILevel`）を `CustomActionData` で受け取り、画面なしのときだけ `MSIRUNMODE_REBOOTATEND` にする。
+    （2026-12-27、MSI の結合テストで分かった）遅延のカスタムアクションから `MsiSetMode` を呼んでも効かない（終了コードが 0 になる）。
+    遅延のアクションは `HKLM\SOFTWARE\Morote\Installer` の `RebootRequired` に印を置き、`InstallFinalize` の後の即時のアクション `RequestReboot` が印を消して要求する（WiX の Util 拡張の `WcaDeferredActionRequiresReboot` と同じ方法）。
   - 削除（`layout uninstall`）も同じ仕組みでレジストリを戻すので、サインアウトで導入前のレイアウトに戻るはずである。quickstart.md のシナリオ 8 で確かめる。
     System32 の DLL は次の再起動のときに消える（今までどおり）。
   - 常駐部の「再起動してください」の案内（`resident::layout_guidance`）も、「サインアウトしてサインインし直すか、再起動してください」に改める。

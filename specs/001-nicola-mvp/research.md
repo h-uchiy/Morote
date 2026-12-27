@@ -116,6 +116,7 @@ Windows 実機でしか確かめられない項目は「暫定」とし、検証
     保存先は `HKLM\SOFTWARE\Morote` の `OriginalLayerDriver`。そのうえで `LayerDriver JPN` を本ソフトの DLL 名に変える。
     変更は再起動後に反映される旨を表示する。
   - **削除**（`morote layout uninstall`）: `LayerDriver JPN` を保存しておいた値に戻す。保存値がなければ `kbd106.dll` に戻す。
+    （2026-12-27 改訂。specs/005-installer の SC-002）導入前に値がなかったと保存してあるときは、値を消す（導入前と完全に同じにする）。`kbd106.dll` にするのは、元の値を保存していないときだけ。
     DLL ファイルは使用中で消せないので、再起動後に削除されるよう予約する（`MoveFileEx` の `MOVEFILE_DELAY_UNTIL_REBOOT`）。
   - **検出**（常駐部の起動時）: 次の 2 つを確かめる。
     1. レジストリの `LayerDriver JPN` が本ソフトの DLL を指していること。

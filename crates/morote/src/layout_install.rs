@@ -2,7 +2,7 @@
 //!
 //! - 導入: レイアウト DLL を System32 に置き、元の値を `HKLM\SOFTWARE\Morote` に保存してから、
 //!   `HKLM\SYSTEM\CurrentControlSet\Services\i8042prt\Parameters` の `LayerDriver JPN` と `OverrideKeyboard*` を変える。
-//! - 削除: 保存しておいた値に戻し、DLL を再起動のときに消すよう予約する。
+//! - 削除: 保存しておいた値に戻し（元はなかった値は消す）、DLL を再起動のときに消すよう予約する。
 //! - 検出: レジストリが本ソフトの DLL を指しているか、実際に読み込まれているレイアウトが本ソフトのものか。
 //!
 //! どの値をどう変えるかの判断（`plan_install`・`plan_uninstall`）は、レジストリの読み書きを `Store` 越しに行い、
@@ -172,8 +172,9 @@ pub fn plan_uninstall(store: &mut impl Store) -> Result<bool, InstallError> {
         };
         match (name, original) {
             (_, Some(value)) => store.set(LAYOUT_KEY, name, &value)?,
-            // 元の値がない（保存していない、または元からなかった）とき、LayerDriver JPN は Windows 標準に戻す
-            ("LayerDriver JPN", None) => {
+            // 元の値を保存していない（手で本ソフトの DLL を設定した）とき、LayerDriver JPN は Windows 標準に戻す。
+            // 元からなかったと保存してあるときは、ほかの値と同じく消す（導入前と完全に同じにする。specs/005-installer の SC-002）
+            ("LayerDriver JPN", None) if !saved => {
                 store.set(LAYOUT_KEY, name, &Value::Str(STANDARD_DLL.into()))?
             }
             (_, None) => store.delete(LAYOUT_KEY, name)?,
@@ -802,17 +803,24 @@ mod tests {
     }
 
     #[test]
-    /// 元はなかった値は、削除のときに消す。LayerDriver JPN がなかったときは Windows 標準にする。
+    /// 元はなかった値は、削除のときに消す（LayerDriver JPN も。導入前と完全に同じにする。specs/005-installer の SC-002）。
     fn absent_values_are_removed_on_uninstall() {
         let mut store = FakeStore::default();
         plan_install(&mut store).unwrap();
         plan_uninstall(&mut store).unwrap();
+        assert_eq!(store.layout(), vec![]);
+        assert_eq!(store.saved_count(), 0);
+    }
+
+    #[test]
+    /// 元の値を保存していないのに本ソフトの DLL を指しているとき（手で設定した）は、Windows 標準に戻す。
+    fn unsaved_manual_setting_falls_back_to_standard() {
+        let mut store = FakeStore::default();
+        store.put(LAYOUT_KEY, "LayerDriver JPN", Value::Str(DLL_NAME.into()));
+        assert!(plan_uninstall(&mut store).unwrap());
         assert_eq!(
-            store.layout(),
-            vec![(
-                "LayerDriver JPN".to_string(),
-                Value::Str(STANDARD_DLL.into())
-            )]
+            store.get(LAYOUT_KEY, "LayerDriver JPN").unwrap(),
+            Some(Value::Str(STANDARD_DLL.into()))
         );
     }
 

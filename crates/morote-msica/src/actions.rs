@@ -98,7 +98,7 @@ pub extern "system" fn LayoutInstall(handle: MSIHANDLE) -> u32 {
             }
         ));
         if installed.changed && yes(&data, "Silent")? {
-            session.request_reboot();
+            mark_reboot(session)?;
         }
         Ok(())
     })
@@ -108,6 +108,8 @@ pub extern "system" fn LayoutInstall(handle: MSIHANDLE) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "system" fn LayoutInstallRollback(handle: MSIHANDLE) -> u32 {
     run(handle, "LayoutInstallRollback", |session| {
+        // 失敗した導入では RequestReboot が動かないので、置いた印を消す（次の導入で 3010 にしないように）
+        let _ = RegistryStore.delete(INSTALLER_KEY, REBOOT_MARK);
         let data = action_data(session)?;
         if yes(&data, "WasInstalled")? {
             session.log("導入の前からレイアウトがあったので、外しません");
@@ -144,6 +146,35 @@ pub extern "system" fn TaskRegisterRollback(handle: MSIHANDLE) -> u32 {
 /// 止めた Morote を更新の後に起動し直す印の場所（`HKLM` の下）。古い版の削除で止めても、新しい版が起動し直せるように残す。
 const INSTALLER_KEY: &str = r"SOFTWARE\Morote\Installer";
 const RESTART_MARK: &str = "RestartMorote";
+/// 画面なしで、サインアウトが要る変更をした印。遅延のカスタムアクションからは再起動の要求（`MsiSetMode`）が効かないので、
+/// 導入の後の即時のカスタムアクション `RequestReboot` が、この印を見て要求する（WiX の Util 拡張と同じ方法）。
+const REBOOT_MARK: &str = "RebootRequired";
+
+/// 遅延のカスタムアクションから: 終わったときに再起動の要求（3010）にする印を置く。
+fn mark_reboot(session: Session) -> Result<(), String> {
+    session.log("サインアウト（か再起動）が要ります");
+    RegistryStore
+        .set(INSTALLER_KEY, REBOOT_MARK, &Value::Dword(1))
+        .map_err(|e| e.to_string())
+}
+
+/// 即時（実行の順序、`InstallFinalize` の後）: 印があれば消し、再起動の要求にする（画面なしで終了コード 3010）。
+#[unsafe(no_mangle)]
+pub extern "system" fn RequestReboot(handle: MSIHANDLE) -> u32 {
+    run(handle, "RequestReboot", |session| {
+        let marked = RegistryStore
+            .get(INSTALLER_KEY, REBOOT_MARK)
+            .map_err(|e| e.to_string())?
+            == Some(Value::Dword(1));
+        if marked {
+            if let Err(e) = RegistryStore.delete(INSTALLER_KEY, REBOOT_MARK) {
+                session.log(&format!("再起動の印を消せません: {e}"));
+            }
+            session.request_reboot();
+        }
+        Ok(())
+    })
+}
 
 /// 遅延（導入の終わり）: 導入・更新で止めた Morote を、導入した利用者のタスクで起動し直す（US3-1）。
 /// タスクがなければ起動し直さない（終わりの画面で、スタートメニューから起動するよう案内している）。
@@ -203,7 +234,7 @@ pub extern "system" fn LayoutUninstall(handle: MSIHANDLE) -> u32 {
             "独自レイアウトは導入されていませんでした"
         });
         if changed && yes(&data, "Silent")? {
-            session.request_reboot();
+            mark_reboot(session)?;
         }
         Ok(())
     })
