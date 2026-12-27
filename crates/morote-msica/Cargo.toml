@@ -14,5 +14,9 @@ crate-type = ["cdylib", "rlib"]
 [lints]
 workspace = true
 
-# MSI の API（windows-sys の Win32_System_ApplicationInstallationAndServicing）と morote のライブラリは、
-# カスタムアクションの入口を書くとき（tasks.md T010）に足す。使っていない依存は cargo が警告する
+[target."cfg(windows)".dependencies]
+morote = { path = "../morote" }
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_System_ApplicationInstallationAndServicing",
+] }

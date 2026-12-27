@@ -31,7 +31,7 @@ description: "インストーラ の作業項目"
 
 ## Phase 3: User Story 1 - 新しく導入する (P1)
 
-- [ ] T010 [US1] crates/morote-msica（`windows-sys` の `Win32_System_ApplicationInstallationAndServicing` と `morote` を依存に足す）: `PrepareData`（`UserSID`・`AUTOSTART`・`UILevel`・導入前の状態・ほかの独自レイアウトの有無）、`LayoutInstall`・`LayoutInstallRollback`、`TaskRegister`・`TaskRegisterRollback`、ログの出力
+- [x] T010 [US1] crates/morote-msica（`windows-sys` の `Win32_System_ApplicationInstallationAndServicing` と `morote` を依存に足す）: `PrepareData`（`UserSID`・`AUTOSTART`・`UILevel`・導入前の状態・ほかの独自レイアウトの有無）、`LayoutInstall`・`LayoutInstallRollback`、`TaskRegister`・`TaskRegisterRollback`、ログの出力。画面のための `DetectLayout`（ほかの独自レイアウトの名前を `MOROTE_OTHER_LAYOUT` に入れる）も足した
 - [ ] T011 [US1] installer/Morote.wixproj・Package.wxs: 製品、`MajorUpgrade`、ファイル（Program Files の下）、スタートメニュー、カスタムアクションの順序（plan.md の表）
 - [ ] T012 [US1] installer/Ui.wxs: ようこそ、ほかの独自レイアウトの注意、自動起動のチェックボックス（既定でオン）、終わりの画面（サインアウトと IME の案内）
 - [ ] T013 [US1] xtask の `build-msi`: リリースのビルド → `build-kbd` → 版の計算 → `dotnet build`。開発機で導入を試す

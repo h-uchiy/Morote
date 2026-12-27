@@ -81,6 +81,87 @@ pub fn task_xml(sid: &str, exe: &Path) -> Option<String> {
     ))
 }
 
+#[cfg(windows)]
+pub use windows_impl::{register, unregister};
+
+#[cfg(windows)]
+mod windows_impl {
+    use std::io;
+    use std::os::windows::process::CommandExt;
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    use super::{task_name, task_xml};
+
+    /// コンソールの窓を出さない（`CREATE_NO_WINDOW`）。
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    /// System32 の `schtasks.exe`（検索の順に左右されないよう、場所を決めて呼ぶ）。
+    fn schtasks() -> PathBuf {
+        crate::layout_install::system_dll_path().with_file_name("schtasks.exe")
+    }
+
+    fn run(args: &[&std::ffi::OsStr]) -> io::Result<()> {
+        let output = Command::new(schtasks())
+            .args(args)
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()?;
+        if output.status.success() {
+            return Ok(());
+        }
+        // schtasks の出力は OEM のコードページだが、ログのためには読めるところだけで足りる
+        let detail = String::from_utf8_lossy(&output.stderr);
+        Err(io::Error::other(format!(
+            "schtasks が失敗しました（{}）: {}",
+            output.status,
+            detail.trim()
+        )))
+    }
+
+    fn invalid_sid(sid: &str) -> io::Error {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("SID ではありません: {sid}"),
+        )
+    }
+
+    /// 利用者 `sid` のログオン時に `exe` を起動するタスクを登録する（あれば置き換える）。管理者かシステムの権限で呼ぶ。
+    pub fn register(sid: &str, exe: &Path) -> io::Result<()> {
+        let name = task_name(sid).ok_or_else(|| invalid_sid(sid))?;
+        let xml = task_xml(sid, exe).ok_or_else(|| invalid_sid(sid))?;
+        // schtasks の /XML は UTF-16（BOM 付き）のファイルを読む
+        let file = std::env::temp_dir().join(format!("morote-task-{}.xml", std::process::id()));
+        let bytes: Vec<u8> = std::iter::once(0xFEFF)
+            .chain(xml.encode_utf16())
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        std::fs::write(&file, bytes)?;
+        let result = run(&[
+            "/Create".as_ref(),
+            "/TN".as_ref(),
+            name.as_ref(),
+            "/XML".as_ref(),
+            file.as_os_str(),
+            "/F".as_ref(),
+        ]);
+        let _ = std::fs::remove_file(&file);
+        result
+    }
+
+    /// 名前 `name`（`\Morote\…`）のタスクを消す。なければ何もしない。
+    pub fn unregister(name: &str) -> io::Result<()> {
+        if run(&["/Query".as_ref(), "/TN".as_ref(), name.as_ref()]).is_err() {
+            return Ok(());
+        }
+        run(&[
+            "/Delete".as_ref(),
+            "/TN".as_ref(),
+            name.as_ref(),
+            "/F".as_ref(),
+        ])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

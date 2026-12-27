@@ -294,6 +294,10 @@ dependencies = [
 [[package]]
 name = "morote-msica"
 version = "0.1.0-alpha.5"
+dependencies = [
+ "morote",
+ "windows-sys 0.101.0",
+]
 
 [[package]]
 name = "notify"

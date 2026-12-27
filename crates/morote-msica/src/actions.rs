@@ -1,0 +1,123 @@
+//! カスタムアクションの入口（Package.wxs の `CustomAction` の `DllEntry`）。
+
+use std::path::{Path, PathBuf};
+
+use morote::autostart;
+use morote::layout_install::{self, RegistryStore};
+use windows_sys::Win32::System::ApplicationInstallationAndServicing::MSIHANDLE;
+
+use crate::data::{self, ActionData};
+use crate::msi::{Session, run};
+use crate::plan::{self, Facts};
+
+/// 遅延のカスタムアクションの `CustomActionData`。
+fn action_data(session: Session) -> Result<ActionData, String> {
+    data::parse(&session.property("CustomActionData")).map_err(|e| e.to_string())
+}
+
+fn yes(data: &ActionData, key: &str) -> Result<bool, String> {
+    Ok(data.get(key).map_err(|e| e.to_string())? == "1")
+}
+
+fn get<'a>(data: &'a ActionData, key: &str) -> Result<&'a str, String> {
+    data.get(key).map_err(|e| e.to_string())
+}
+
+/// 即時（画面の順序と実行の順序の両方）: ほかの独自レイアウトがあれば、その名前を `MOROTE_OTHER_LAYOUT` に入れる（US1-3）。
+#[unsafe(no_mangle)]
+pub extern "system" fn DetectLayout(handle: MSIHANDLE) -> u32 {
+    run(handle, "DetectLayout", |session| {
+        match layout_install::other_layout(&RegistryStore) {
+            Ok(Some(dll)) => {
+                session.log(&format!("ほかの独自レイアウトがあります: {dll}"));
+                session.set_property("MOROTE_OTHER_LAYOUT", &dll)
+            }
+            Ok(None) => Ok(()),
+            // 案内のためだけなので、読めなくても導入は続ける
+            Err(e) => {
+                session.log(&format!("レイアウトの設定を読めません: {e}"));
+                Ok(())
+            }
+        }
+    })
+}
+
+/// 即時（実行の順序）: 遅延のカスタムアクションの `CustomActionData` を作る。
+#[unsafe(no_mangle)]
+pub extern "system" fn PrepareData(handle: MSIHANDLE) -> u32 {
+    run(handle, "PrepareData", |session| {
+        let layout_was_installed =
+            layout_install::registry_points_to_us(&RegistryStore).map_err(|e| e.to_string())?;
+        let facts = Facts {
+            user_sid: session.property("UserSID"),
+            ui_level: session.property("UILevel"),
+            install_folder: PathBuf::from(session.property("INSTALLFOLDER")),
+            layout_was_installed,
+        };
+        session.log(&format!("{facts:?}"));
+        for (action, value) in plan::action_data(&facts) {
+            session.set_property(action, &value)?;
+        }
+        Ok(())
+    })
+}
+
+/// 遅延: 独自レイアウトを導入する。変えたときは、画面なしなら再起動の要求（3010）にする（research.md R-03、R-07）。
+#[unsafe(no_mangle)]
+pub extern "system" fn LayoutInstall(handle: MSIHANDLE) -> u32 {
+    run(handle, "LayoutInstall", |session| {
+        let data = action_data(session)?;
+        let dll = get(&data, "Dll")?;
+        let installed = layout_install::install_from(Path::new(dll)).map_err(|e| e.to_string())?;
+        session.log(&format!(
+            "独自レイアウト: {}（{}）",
+            installed.path.display(),
+            if installed.changed {
+                "変えた"
+            } else {
+                "変えていない"
+            }
+        ));
+        if installed.changed && yes(&data, "Silent")? {
+            session.request_reboot();
+        }
+        Ok(())
+    })
+}
+
+/// 巻き戻し: 導入の前に本ソフトのレイアウトがなかったときだけ外す（更新の失敗で前の版のレイアウトを外さない）。
+#[unsafe(no_mangle)]
+pub extern "system" fn LayoutInstallRollback(handle: MSIHANDLE) -> u32 {
+    run(handle, "LayoutInstallRollback", |session| {
+        let data = action_data(session)?;
+        if yes(&data, "WasInstalled")? {
+            session.log("導入の前からレイアウトがあったので、外しません");
+            return Ok(());
+        }
+        layout_install::uninstall_unchecked().map_err(|e| e.to_string())?;
+        Ok(())
+    })
+}
+
+/// 遅延: 導入した利用者のログオン時に Morote を起動するタスクを登録する（research.md R-04）。
+#[unsafe(no_mangle)]
+pub extern "system" fn TaskRegister(handle: MSIHANDLE) -> u32 {
+    run(handle, "TaskRegister", |session| {
+        let data = action_data(session)?;
+        let (sid, exe) = (get(&data, "Sid")?, get(&data, "Exe")?);
+        autostart::register(sid, Path::new(exe)).map_err(|e| e.to_string())?;
+        session.log(&format!("自動起動のタスクを登録しました: {sid}"));
+        Ok(())
+    })
+}
+
+/// 巻き戻し: 登録したタスクを消す。
+#[unsafe(no_mangle)]
+pub extern "system" fn TaskRegisterRollback(handle: MSIHANDLE) -> u32 {
+    run(handle, "TaskRegisterRollback", |session| {
+        let data = action_data(session)?;
+        let sid = get(&data, "Sid")?;
+        let name = autostart::task_name(sid).ok_or_else(|| format!("SID ではありません: {sid}"))?;
+        autostart::unregister(&name).map_err(|e| e.to_string())
+    })
+}

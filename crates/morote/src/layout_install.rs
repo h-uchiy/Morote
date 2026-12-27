@@ -189,6 +189,25 @@ pub fn registry_points_to_us(store: &impl Store) -> Result<bool, InstallError> {
     Ok(store.get(LAYOUT_KEY, "LayerDriver JPN")? == Some(Value::Str(DLL_NAME.into())))
 }
 
+/// 本ソフトでも Windows 標準でもないレイアウト DLL（親指シフトのキーボードの Mk-2 のものなど）が `LayerDriver JPN` に設定されていれば、その名前。
+/// インストーラが「導入前の値は保存し、削除で戻す」と知らせるのに使う（specs/005-installer の US1-3）。
+/// 本ソフトを導入した後は、保存した元の値を見る。
+pub fn other_layout(store: &impl Store) -> Result<Option<String>, InstallError> {
+    let current = if store.get(SAVE_KEY, SAVED_MARK)? == Some(Value::Dword(1)) {
+        store.get(SAVE_KEY, "OriginalLayerDriver")?
+    } else {
+        store.get(LAYOUT_KEY, "LayerDriver JPN")?
+    };
+    Ok(match current {
+        Some(Value::Str(dll))
+            if !dll.eq_ignore_ascii_case(DLL_NAME) && !dll.eq_ignore_ascii_case(STANDARD_DLL) =>
+        {
+            Some(dll)
+        }
+        _ => None,
+    })
+}
+
 /// 置くレイアウト DLL の場所: 実行ファイルと同じフォルダ。なければ開発用に、ビルドの出力先（target\kbd）も探す。
 pub fn source_dll() -> Result<PathBuf, InstallError> {
     let exe = std::env::current_exe().map_err(|source| InstallError::File {
@@ -240,6 +259,7 @@ pub fn cancel_pending_delete(entries: &[String], target: &Path) -> Option<Vec<St
 #[cfg(windows)]
 pub use windows_impl::{
     RegistryStore, install, install_from, is_admin, layout_is_loaded, system_dll_path, uninstall,
+    uninstall_unchecked,
 };
 
 #[cfg(windows)]
@@ -596,6 +616,11 @@ mod windows_impl {
         if !is_admin() {
             return Err(InstallError::NotAdmin);
         }
+        uninstall_unchecked()
+    }
+
+    /// 権限を確かめずに削除する（インストーラのカスタムアクションから使う。管理者かシステムの権限で呼ぶ）。
+    pub fn uninstall_unchecked() -> Result<bool, InstallError> {
         if !plan_uninstall(&mut RegistryStore)? {
             return Ok(false);
         }
@@ -802,6 +827,39 @@ mod tests {
             store.get(LAYOUT_KEY, "LayerDriver JPN").unwrap(),
             Some(Value::Str(STANDARD_DLL.into()))
         );
+    }
+
+    #[test]
+    /// ほかの独自レイアウトは、導入の前は今の値で、導入の後は保存した元の値で分かる。大文字と小文字は区別しない。
+    fn other_layout_is_detected_before_and_after_install() {
+        let mut store = FakeStore::standard();
+        assert_eq!(other_layout(&store).unwrap(), None);
+        store.put(
+            LAYOUT_KEY,
+            "LayerDriver JPN",
+            Value::Str("KBD106.DLL".into()),
+        );
+        assert_eq!(other_layout(&store).unwrap(), None);
+        store.put(
+            LAYOUT_KEY,
+            "LayerDriver JPN",
+            Value::Str("kbdoyay.dll".into()),
+        );
+        assert_eq!(
+            other_layout(&store).unwrap().as_deref(),
+            Some("kbdoyay.dll")
+        );
+        plan_install(&mut store).unwrap();
+        assert_eq!(
+            other_layout(&store).unwrap().as_deref(),
+            Some("kbdoyay.dll")
+        );
+        plan_uninstall(&mut store).unwrap();
+        // 値がないとき・本ソフトのとき
+        let mut store = FakeStore::default();
+        assert_eq!(other_layout(&store).unwrap(), None);
+        plan_install(&mut store).unwrap();
+        assert_eq!(other_layout(&store).unwrap(), None);
     }
 
     #[test]
