@@ -52,6 +52,6 @@ description: "インストーラ の作業項目"
 
 ## Phase 7: Polish
 
-- [ ] T019 docs/install.md をインストーラ先の形に改める（FR-015）。docs/versioning.md に MSI の版、README、docs/handoff.md、THIRD-PARTY-NOTICES（WiX の部品を MSI に入れるなら）を更新する
-- [ ] T020 `cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace` を通す
+- [x] T019 docs/install.md をインストーラ先の形に改める（FR-015）。docs/versioning.md に MSI の版、README、docs/handoff.md、THIRD-PARTY-NOTICES（WiX の部品を MSI に入れるなら）を更新する。THIRD-PARTY-NOTICES は変えていない（MSI に入る WiX の部品は、WixUI の画面と画像だけ。表示が要るかは利用者に確かめる）
+- [x] T020 `cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace` を通す
 - [ ] T021 quickstart.md のシナリオを実機で確かめ、checklists/manual-results.md に記録する（利用者）
