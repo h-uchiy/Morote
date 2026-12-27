@@ -81,8 +81,30 @@ pub fn task_xml(sid: &str, exe: &Path) -> Option<String> {
     ))
 }
 
+/// `schtasks /Query /FO CSV /NH` の出力から、`TASK_FOLDER` の直下のタスクの名前を取り出す（同じ名前は 1 つにする）。
+pub fn tasks_in_folder(csv: &str) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for line in csv.lines() {
+        // 最初の欄（"…" で囲まれている。タスクの名前に " は入らない）
+        let Some(name) = line
+            .strip_prefix('"')
+            .and_then(|rest| rest.split_once('"'))
+            .map(|(name, _)| name)
+        else {
+            continue;
+        };
+        let Some(leaf) = name.strip_prefix(TASK_FOLDER) else {
+            continue;
+        };
+        if !leaf.is_empty() && !leaf.contains('\\') && !names.iter().any(|n| n == name) {
+            names.push(name.to_owned());
+        }
+    }
+    names
+}
+
 #[cfg(windows)]
-pub use windows_impl::{register, unregister};
+pub use windows_impl::{register, unregister, unregister_all};
 
 #[cfg(windows)]
 mod windows_impl {
@@ -148,6 +170,25 @@ mod windows_impl {
         result
     }
 
+    /// `TASK_FOLDER` の直下のタスクをすべて消す（削除のとき。ほかの利用者のものも）。消したタスクの名前を返す。
+    pub fn unregister_all() -> io::Result<Vec<String>> {
+        let output = Command::new(schtasks())
+            .args(["/Query", "/FO", "CSV", "/NH"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()?;
+        if !output.status.success() {
+            return Err(io::Error::other(format!(
+                "schtasks /Query が失敗しました（{}）",
+                output.status
+            )));
+        }
+        let names = super::tasks_in_folder(&String::from_utf8_lossy(&output.stdout));
+        for name in &names {
+            unregister(name)?;
+        }
+        Ok(names)
+    }
+
     /// 名前 `name`（`\Morote\…`）のタスクを消す。なければ何もしない。
     pub fn unregister(name: &str) -> io::Result<()> {
         if run(&["/Query".as_ref(), "/TN".as_ref(), name.as_ref()]).is_err() {
@@ -179,6 +220,28 @@ mod tests {
         let name = tag.split(' ').next().unwrap();
         let end = start + xml[start..].find(&format!("</{name}>")).unwrap();
         &xml[start..end]
+    }
+
+    /// 削除のときは、`\Morote\` の直下のタスクをすべて消す（ほかの利用者のものも）。ほかのフォルダのものは消さない。
+    #[test]
+    fn finds_tasks_in_morote_folder() {
+        let csv = "\"\\Morote\\Morote-S-1-5-21-1-1001\",\"2027/01/01 0:00:00\",\"準備完了\"\r\n\
+                   \"\\Morote\\Morote-S-1-5-21-1-1002\",\"N/A\",\"Ready\"\r\n\
+                   \"\\Morote\\Morote-S-1-5-21-1-1002\",\"N/A\",\"Ready\"\r\n\
+                   \"\\Microsoft\\Windows\\Morote\\x\",\"N/A\",\"Ready\"\r\n\
+                   \"\\Morote\\Sub\\y\",\"N/A\",\"Ready\"\r\n\
+                   \"\\MoroteX\",\"N/A\",\"Ready\"\r\n\
+                   \r\n\
+                   \"\\Morote\\手で登録\",\"N/A\",\"Ready\"";
+        assert_eq!(
+            tasks_in_folder(csv),
+            vec![
+                r"\Morote\Morote-S-1-5-21-1-1001",
+                r"\Morote\Morote-S-1-5-21-1-1002",
+                r"\Morote\手で登録",
+            ]
+        );
+        assert!(tasks_in_folder("").is_empty());
     }
 
     #[test]

@@ -38,7 +38,7 @@ description: "インストーラ の作業項目"
 
 ## Phase 4: User Story 2 - 削除する (P1)
 
-- [ ] T014 [US2] crates/morote-msica: `StopMorote`（イベント → ミューテックスを 5 秒待つ → 強制終了）、`LayoutUninstall`、`TaskUnregister`（更新のための削除では動かさない）
+- [x] T014 [US2] crates/morote-msica: `StopMorote`（イベント → ミューテックスを 5 秒待つ → 強制終了）、`LayoutUninstall`、`TaskUnregister`（更新のための削除では動かさない）
 - [ ] T015 [US2] Package.wxs: 導入先のフォルダを丸ごと消す（利用者が置いた `interception.dll` を含む）。終わりの画面に、残したもの（設定・ログ）の場所と Interception のドライバの削除の案内
 
 ## Phase 5: User Story 3 - 更新する (P2)

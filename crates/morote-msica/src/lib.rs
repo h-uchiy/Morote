@@ -9,3 +9,4 @@ pub mod data;
 #[cfg(windows)]
 mod msi;
 pub mod plan;
+pub mod stop;

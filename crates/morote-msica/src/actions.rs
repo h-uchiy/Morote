@@ -121,3 +121,45 @@ pub extern "system" fn TaskRegisterRollback(handle: MSIHANDLE) -> u32 {
         autostart::unregister(&name).map_err(|e| e.to_string())
     })
 }
+
+/// 遅延: 動いている Morote を止める（ファイルを置き換える・消す前。research.md R-05）。
+#[unsafe(no_mangle)]
+pub extern "system" fn StopMorote(handle: MSIHANDLE) -> u32 {
+    run(handle, "StopMorote", |session| {
+        let data = action_data(session)?;
+        let folder = get(&data, "Folder")?;
+        crate::stop::stop(Path::new(folder), &|text| session.log(text));
+        Ok(())
+    })
+}
+
+/// 遅延: 独自レイアウトを導入前に戻す（更新のための削除では動かさない。Package.wxs の条件）。
+#[unsafe(no_mangle)]
+pub extern "system" fn LayoutUninstall(handle: MSIHANDLE) -> u32 {
+    run(handle, "LayoutUninstall", |session| {
+        let data = action_data(session)?;
+        let changed = layout_install::uninstall_unchecked().map_err(|e| e.to_string())?;
+        session.log(if changed {
+            "独自レイアウトを導入前に戻しました"
+        } else {
+            "独自レイアウトは導入されていませんでした"
+        });
+        if changed && yes(&data, "Silent")? {
+            session.request_reboot();
+        }
+        Ok(())
+    })
+}
+
+/// 遅延: `\Morote\` のタスクをすべて消す（更新のための削除では動かさない）。
+#[unsafe(no_mangle)]
+pub extern "system" fn TaskUnregister(handle: MSIHANDLE) -> u32 {
+    run(handle, "TaskUnregister", |session| {
+        // 消せなくても削除は続ける（タスクは Morote のファイルがなければ起動に失敗するだけ）
+        match autostart::unregister_all() {
+            Ok(names) => session.log(&format!("自動起動のタスクを消しました: {names:?}")),
+            Err(e) => session.log(&format!("自動起動のタスクを消せません: {e}")),
+        }
+        Ok(())
+    })
+}
