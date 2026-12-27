@@ -1,0 +1,18 @@
+[package]
+name = "morote-msica"
+description = "Morote のインストーラ（MSI）のカスタムアクション（Windows 専用）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+# MSI に埋め込む DLL。単体テストのために rlib も作る
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+# MSI の API（windows-sys の Win32_System_ApplicationInstallationAndServicing）と morote のライブラリは、
+# カスタムアクションの入口を書くとき（tasks.md T010）に足す。使っていない依存は cargo が警告する

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/morote-core", "crates/morote", "xtask"]
+members = ["crates/morote-core", "crates/morote", "crates/morote-msica", "xtask"]
 # 実機検証の使い捨てのコードはワークスペースに含めない
 exclude = ["spikes"]
 

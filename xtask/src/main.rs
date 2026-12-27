@@ -6,6 +6,7 @@
 //! - `cargo xtask check-docs`: 生成する文書（docs/substitutes.md、THIRD-PARTY-NOTICES.md）がリポジトリのものと一致するかを確かめる（CI 用）
 
 mod build_kbd;
+mod build_msi;
 mod gen_kbd;
 mod jis106;
 mod notices;

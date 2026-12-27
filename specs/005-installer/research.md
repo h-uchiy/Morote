@@ -78,7 +78,7 @@
 
 - **決定**: MSI の `ProductVersion` は `major.minor.build`。Cargo の版（`0.1.0-alpha.6` など）から、`build = patch × 1000 + 段階` で作る。
   段階は `alpha.n` → `n`、`beta.n` → `300 + n`、`rc.n` → `600 + n`、正式版 → `999`（n は 1〜299）。例: `0.1.0-alpha.6` → `0.1.6`、`0.1.0` → `0.1.999`、`0.1.2` → `0.1.2999`。
-  変換は xtask の純粋な関数にしてテストする（build は 65535 以下なので、patch は 65 まで）。
+  変換は xtask の純粋な関数にしてテストする（build は 65535 以下なので、正式版まで表せる patch は 64 まで。65 以上は誤りにする）。
 - **理由**: Windows Installer は版の 4 つ目の数を比べず、プレリリースの印も持たない。この変換なら、Cargo の版の順と MSI の版の順が一致する。
 - 更新は `MajorUpgrade`（版ごとに ProductCode を変え、UpgradeCode は固定）。新しい版が入っていれば導入しない（`DowngradeErrorMessage`。US3-4）。
 

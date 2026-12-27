@@ -3,6 +3,7 @@
 //! CLI の `morote.exe`（src/main.rs）と、通知領域のアイコンで常駐する `morotew.exe`（src/bin/morotew.rs）が、
 //! どちらもこのライブラリを組み込む。違うのは入口（引数の扱い、案内の出し方）だけ。Windows 専用。
 
+pub mod autostart;
 #[cfg(windows)]
 pub mod backend;
 #[cfg(windows)]
