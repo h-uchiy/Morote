@@ -7,6 +7,7 @@
   3. 画面なしで削除 → 3010、レジストリが導入前と同じ、タスクとフォルダがない
   4. 導入の最後で失敗させる（MOROTE_TEST_FAIL=1）→ 1603、導入前と同じ（SC-005）
   5. AUTOSTART=0 で導入 → タスクがない → 削除
+  6. 画面あり（/qr）で導入・削除 → 0（再起動を求めない）
 #>
 param(
     [Parameter(Mandatory)] [string] $Msi,
@@ -92,6 +93,24 @@ Check 'AUTOSTART=0 ではタスクがない' (-not (Test-Task))
 $code = Invoke-Msi 'uninstall-noautostart' @('/x', "`"$Msi`"")
 Check 'AUTOSTART=0 の削除の終了コードが 3010' ($code -eq 3010)
 Check '最後に、レイアウトのレジストリが導入前と同じ' ((Get-LayoutState) -eq $before)
+
+# 6. 画面あり（/qr: 縮小の画面。UILevel 4）では、サインアウトを画面で案内し、再起動は求めない（終了コード 0。research.md R-07）
+function Invoke-MsiUi([string] $name, [string[]] $arguments) {
+    $log = Join-Path $LogDir "$name.log"
+    $p = Start-Process msiexec.exe -ArgumentList ($arguments + @('/qr', '/norestart', '/l*v', "`"$log`"")) -Wait -PassThru
+    Write-Host "$name の終了コード: $($p.ExitCode)"
+    return $p.ExitCode
+}
+$code = Invoke-MsiUi 'install-ui' @('/i', "`"$Msi`"")
+Check '画面ありの導入の終了コードが 0（再起動を求めない）' ($code -eq 0)
+$code = Invoke-MsiUi 'uninstall-ui' @('/x', "`"$Msi`"")
+Check '画面ありの削除の終了コードが 0（再起動を求めない）' ($code -eq 0)
+Check '画面ありの削除の後、レイアウトのレジストリが導入前と同じ' ((Get-LayoutState) -eq $before)
+foreach ($name in 'install-ui', 'uninstall-ui') {
+    # 再起動を求めた理由（ログの「reboot」「PendingFileRenameOperations」「ReplacedInUseFiles」）
+    Select-String -Path (Join-Path $LogDir "$name.log") -Pattern 'reboot|PendingFileRename|ReplacedInUseFiles|再起動' -Encoding Unicode |
+        Select-Object -First 15 | ForEach-Object { Write-Host "  ${name}: $($_.Line.Trim())" }
+}
 
 if ($failures -gt 0) {
     throw "MSI の結合テストで $failures 件失敗しました（ログは $LogDir）"
