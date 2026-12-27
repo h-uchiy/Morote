@@ -97,3 +97,5 @@ if ($failures -gt 0) {
     throw "MSI の結合テストで $failures 件失敗しました（ログは $LogDir）"
 }
 Write-Host 'MSI の結合テストはすべて通りました'
+# 最後に動かした schtasks の終了コード（タスクがない = 1）を、ワークフローの結果にしない
+exit 0
