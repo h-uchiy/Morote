@@ -5,7 +5,7 @@ members = ["crates/morote-core", "crates/morote", "crates/morote-msica", "xtask"
 exclude = ["spikes"]
 
 [workspace.package]
-version = "0.1.0-alpha.5"
+version = "0.1.0-alpha.6"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/h-uchiy/Morote"
