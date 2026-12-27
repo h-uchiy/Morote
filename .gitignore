@@ -2,6 +2,10 @@
 /target/
 **/*.rs.bk
 
+# インストーラ（WiX）のビルドの中間生成物（MSI は target/msi に作る）
+/installer/bin/
+/installer/obj/
+
 # 配列表から生成するレイアウト DLL のデータ表（cargo xtask gen-kbd）
 /kbd/generated/
 

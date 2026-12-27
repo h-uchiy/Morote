@@ -104,7 +104,7 @@ pub fn tasks_in_folder(csv: &str) -> Vec<String> {
 }
 
 #[cfg(windows)]
-pub use windows_impl::{register, unregister, unregister_all};
+pub use windows_impl::{register, run_task, unregister, unregister_all};
 
 #[cfg(windows)]
 mod windows_impl {
@@ -168,6 +168,15 @@ mod windows_impl {
         ]);
         let _ = std::fs::remove_file(&file);
         result
+    }
+
+    /// タスク `name` を今すぐ動かす（利用者がサインインしていれば、その利用者のセッションで起動する）。タスクがなければ `false`。
+    pub fn run_task(name: &str) -> io::Result<bool> {
+        if run(&["/Query".as_ref(), "/TN".as_ref(), name.as_ref()]).is_err() {
+            return Ok(false);
+        }
+        run(&["/Run".as_ref(), "/TN".as_ref(), name.as_ref()])?;
+        Ok(true)
     }
 
     /// `TASK_FOLDER` の直下のタスクをすべて消す（削除のとき。ほかの利用者のものも）。消したタスクの名前を返す。

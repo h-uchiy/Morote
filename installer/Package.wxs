@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  製品、更新、ファイル、スタートメニュー、カスタムアクションの順序（specs/005-installer/plan.md の表、contracts/msi.md）。
+  MSI の文字は CP932 で持つ。CP932 にない文字（「〜」など）は使わない。
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Morote" Manufacturer="Morote" Version="$(MsiVersion)"
+           UpgradeCode="D9F4FE12-F514-4EB6-89E9-6AD25B682619"
+           Scope="perMachine" Language="1041" Codepage="932">
+    <SummaryInformation Description="Morote（NICOLA 親指シフト）" />
+
+    <!-- 古い版を先に削除してから導入する。古い版の削除では、レイアウトとタスクを外さない（条件は下の UPGRADINGPRODUCTCODE） -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="新しい版の Morote がすでに入っています。古い版を入れるには、先に今の Morote を削除してください。" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/h-uchiy/Morote" />
+    <!-- 導入した利用者のログオン時に、管理者として起動する（contracts/msi.md。画面ではチェックボックス） -->
+    <Property Id="AUTOSTART" Value="1" Secure="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Morote">
+        <Component Id="MoroteExe"><File Source="$(BinDir)\morote.exe" /></Component>
+        <Component Id="MorotewExe">
+          <File Id="MorotewExe" Source="$(BinDir)\morotew.exe" KeyPath="yes">
+            <Shortcut Id="MoroteShortcut" Directory="ProgramMenuFolder" Name="Morote" Description="NICOLA 親指シフトで入力する"
+                      WorkingDirectory="INSTALLFOLDER" Advertise="no" />
+          </File>
+        </Component>
+        <Component Id="LayoutDll"><File Source="$(BinDir)\kbdmorote.dll" /></Component>
+        <Component Id="Readme"><File Source="$(StageDir)\README.md" /></Component>
+        <Component Id="License"><File Source="$(StageDir)\LICENSE" /></Component>
+        <Component Id="Notices"><File Source="$(StageDir)\THIRD-PARTY-NOTICES.md" /></Component>
+        <Component Id="InstallGuide"><File Source="$(StageDir)\導入手順.md" /></Component>
+        <!-- スタートメニューの「Morote の導入手順」: この版のタグの docs/install.md を開く -->
+        <Component Id="GuideLink">
+          <File Id="GuideLink" Source="$(StageDir)\Morote の導入手順.url" KeyPath="yes">
+            <Shortcut Id="GuideShortcut" Directory="ProgramMenuFolder" Name="Morote の導入手順" Advertise="no" />
+          </File>
+        </Component>
+        <!-- 削除では、利用者が置いたファイル（interception.dll など）も含めて、フォルダを丸ごと消す（FR-009、tasks.md T015） -->
+        <Component Id="CleanFolder" Guid="7C3D0F2A-4B1E-4C55-9E0A-2E6F4B8D1A93">
+          <RemoveFile Id="RemoveAll" Name="*" On="uninstall" />
+          <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+          <RegistryValue Root="HKLM" Key="SOFTWARE\Morote\Installer" Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="Morote">
+      <ComponentRef Id="MoroteExe" />
+      <ComponentRef Id="MorotewExe" />
+      <ComponentRef Id="LayoutDll" />
+      <ComponentRef Id="Readme" />
+      <ComponentRef Id="License" />
+      <ComponentRef Id="Notices" />
+      <ComponentRef Id="InstallGuide" />
+      <ComponentRef Id="CleanFolder" />
+      <ComponentRef Id="GuideLink" />
+    </Feature>
+
+    <!-- カスタムアクション（crates/morote-msica）。遅延のものはシステムの権限で動く -->
+    <Binary Id="MoroteCA" SourceFile="$(BinDir)\morote_msica.dll" />
+    <CustomAction Id="DetectLayout" BinaryRef="MoroteCA" DllEntry="DetectLayout" Execute="firstSequence" />
+    <CustomAction Id="PrepareData" BinaryRef="MoroteCA" DllEntry="PrepareData" />
+    <CustomAction Id="StopMorote" BinaryRef="MoroteCA" DllEntry="StopMorote" Execute="deferred" Impersonate="no" />
+    <CustomAction Id="LayoutInstallRollback" BinaryRef="MoroteCA" DllEntry="LayoutInstallRollback" Execute="rollback" Impersonate="no" />
+    <CustomAction Id="LayoutInstall" BinaryRef="MoroteCA" DllEntry="LayoutInstall" Execute="deferred" Impersonate="no" />
+    <CustomAction Id="TaskRegisterRollback" BinaryRef="MoroteCA" DllEntry="TaskRegisterRollback" Execute="rollback" Impersonate="no" />
+    <CustomAction Id="TaskRegister" BinaryRef="MoroteCA" DllEntry="TaskRegister" Execute="deferred" Impersonate="no" />
+    <CustomAction Id="LayoutUninstall" BinaryRef="MoroteCA" DllEntry="LayoutUninstall" Execute="deferred" Impersonate="no" />
+    <CustomAction Id="TaskUnregister" BinaryRef="MoroteCA" DllEntry="TaskUnregister" Execute="deferred" Impersonate="no" />
+    <CustomAction Id="RestartMorote" BinaryRef="MoroteCA" DllEntry="RestartMorote" Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="DetectLayout" Before="CostInitialize" />
+      <Custom Action="PrepareData" Before="InstallInitialize" />
+      <!-- ファイルを置き換える・消す前に止める（導入・修復・削除のどれでも） -->
+      <Custom Action="StopMorote" Before="RemoveFiles" />
+      <!-- 導入・修復・更新: ファイルを置いた後でレイアウトを導入する -->
+      <Custom Action="LayoutInstallRollback" After="InstallFiles" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="LayoutInstall" After="LayoutInstallRollback" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+      <!-- 新しく導入するときだけ（更新ではタスクを変えない。research.md R-04） -->
+      <Custom Action="TaskRegisterRollback" After="LayoutInstall"
+              Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND AUTOSTART=&quot;1&quot;" />
+      <Custom Action="TaskRegister" After="TaskRegisterRollback"
+              Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND AUTOSTART=&quot;1&quot;" />
+      <!-- 削除（更新のための古い版の削除を除く。research.md R-03） -->
+      <Custom Action="LayoutUninstall" After="StopMorote" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="TaskUnregister" After="LayoutUninstall" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <!-- 導入・更新で止めた Morote を起動し直す（US3-1） -->
+      <Custom Action="RestartMorote" Before="InstallFinalize" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+    </InstallExecuteSequence>
+
+    <UIRef Id="MoroteUI" />
+  </Package>
+</Wix>

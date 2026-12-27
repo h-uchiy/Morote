@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  画面（specs/005-installer/research.md R-08）。WixUI の標準の画面に、設定の画面（MoroteOptionsDlg）を足す。
+  ようこそ → 設定（ほかの独自レイアウトの注意、自動起動のチェックボックス）→ 確認 → 進み具合 → 終わり（サインアウトと IME の案内）。
+  修復・削除は、WixUI の保守の画面を使う。
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <!-- 終わりの画面の前に、サインアウトが要るか（レジストリと読み込まれているレイアウトが食い違うか）を調べる -->
+    <CustomAction Id="CheckSignOut" BinaryRef="MoroteCA" DllEntry="CheckSignOut" />
+    <SetProperty Id="WIXUI_EXITDIALOGOPTIONALTEXT" Action="SetExitTextInstallSignOut" Sequence="ui" After="CheckSignOut"
+                 Condition="MOROTE_SIGNOUT_NEEDED AND NOT REMOVE~=&quot;ALL&quot;"
+                 Value="サインアウトしてサインインし直すと（Windows の再起動でもかまいません）、親指シフトで入力できるようになります。IME は「かな入力」にしてください（タスクバーの「あ」を右クリック）。" />
+    <SetProperty Id="WIXUI_EXITDIALOGOPTIONALTEXT" Action="SetExitTextInstall" Sequence="ui" After="SetExitTextInstallSignOut"
+                 Condition="NOT MOROTE_SIGNOUT_NEEDED AND NOT REMOVE~=&quot;ALL&quot;"
+                 Value="スタートメニューの Morote から起動できます。IME は「かな入力」にしてください（タスクバーの「あ」を右クリック）。" />
+    <SetProperty Id="WIXUI_EXITDIALOGOPTIONALTEXT" Action="SetExitTextRemove" Sequence="ui" After="SetExitTextInstall"
+                 Condition="REMOVE~=&quot;ALL&quot;"
+                 Value="サインアウトしてサインインし直すと、元のキーボードに戻ります。設定ファイル（%APPDATA%\Morote）とログ（%LOCALAPPDATA%\Morote）は残しています。Interception のドライバを入れていたときは、その削除の手順で削除してください。" />
+
+    <InstallUISequence>
+      <Custom Action="DetectLayout" Before="CostInitialize" />
+      <Custom Action="CheckSignOut" After="ExecuteAction" />
+    </InstallUISequence>
+
+    <UI Id="MoroteUI">
+      <!-- Windows 11 の日本語の UI のフォント（WixUI の ja-JP の名前は TextStyle の欄に収まらない。ICE03） -->
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Yu Gothic UI" Size="9" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Yu Gothic UI" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Yu Gothic UI" Size="9" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="MoroteOptionsDlg" Condition="NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Condition="Installed AND PATCH" />
+
+      <Publish Dialog="MoroteOptionsDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" />
+      <Publish Dialog="MoroteOptionsDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" />
+
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MoroteOptionsDlg" Order="1" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" Condition="Installed AND NOT PATCH" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2" Condition="Installed AND PATCH" />
+
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+
+      <Dialog Id="MoroteOptionsDlg" Width="370" Height="270" Title="!(loc.WelcomeDlg_Title)">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="!(loc.InstallDirDlgBannerBitmap)" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="200" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}設定" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15" Transparent="yes" NoPrefix="yes" Text="Morote の起動のしかたを選んでください。" />
+
+        <Control Id="Autostart" Type="CheckBox" X="20" Y="60" Width="330" Height="18" Property="AUTOSTART" CheckBoxValue="1"
+                 Text="サインインしたときに Morote を管理者として起動する（おすすめ）" HideCondition="WIX_UPGRADE_DETECTED" />
+        <Control Id="AutostartNote" Type="Text" X="36" Y="80" Width="314" Height="40" NoPrefix="yes" HideCondition="WIX_UPGRADE_DETECTED"
+                 Text="管理者として起動すると、管理者として実行中のアプリでも親指シフトで入力できます。この設定は、導入した利用者（今サインインしている人）にだけ効きます。" />
+        <Control Id="UpgradeNote" Type="Text" X="20" Y="60" Width="330" Height="30" NoPrefix="yes" ShowCondition="WIX_UPGRADE_DETECTED" Hidden="yes"
+                 Text="今の Morote を新しい版に更新します。自動起動の設定と、設定ファイルは変えません。" />
+
+        <Control Id="OtherLayout" Type="Text" X="20" Y="130" Width="330" Height="60" NoPrefix="yes" ShowCondition="MOROTE_OTHER_LAYOUT" Hidden="yes"
+                 Text="ほかの独自のキーボードレイアウト（[MOROTE_OTHER_LAYOUT]）が設定されています。今の設定を保存してから Morote のものに置き換えます。Morote を削除すると、保存した設定に戻します。" />
+
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)" />
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)" />
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+    </UI>
+
+    <UIRef Id="WixUI_Common" />
+  </Fragment>
+</Wix>

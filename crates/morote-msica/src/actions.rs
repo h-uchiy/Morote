@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use morote::autostart;
-use morote::layout_install::{self, RegistryStore};
+use morote::layout_install::{self, RegistryStore, Store, Value};
 use windows_sys::Win32::System::ApplicationInstallationAndServicing::MSIHANDLE;
 
 use crate::data::{self, ActionData};
@@ -42,6 +42,23 @@ pub extern "system" fn DetectLayout(handle: MSIHANDLE) -> u32 {
     })
 }
 
+/// 即時（画面の順序、実行の後）: サインアウトが要るか（レジストリと読み込まれているレイアウトが食い違うか）を
+/// `MOROTE_SIGNOUT_NEEDED` に入れる。終わりの画面の案内を選ぶのに使う（常駐部の `layout_guidance` と同じ判断）。
+#[unsafe(no_mangle)]
+pub extern "system" fn CheckSignOut(handle: MSIHANDLE) -> u32 {
+    run(handle, "CheckSignOut", |session| {
+        let registered = layout_install::registry_points_to_us(&RegistryStore).unwrap_or(false);
+        let loaded = layout_install::layout_is_loaded();
+        session.log(&format!(
+            "レイアウト: レジストリ {registered}、読み込み {loaded}"
+        ));
+        if registered != loaded {
+            session.set_property("MOROTE_SIGNOUT_NEEDED", "1")?;
+        }
+        Ok(())
+    })
+}
+
 /// 即時（実行の順序）: 遅延のカスタムアクションの `CustomActionData` を作る。
 #[unsafe(no_mangle)]
 pub extern "system" fn PrepareData(handle: MSIHANDLE) -> u32 {
@@ -53,6 +70,8 @@ pub extern "system" fn PrepareData(handle: MSIHANDLE) -> u32 {
             ui_level: session.property("UILevel"),
             install_folder: PathBuf::from(session.property("INSTALLFOLDER")),
             layout_was_installed,
+            full_uninstall: session.property("REMOVE").eq_ignore_ascii_case("ALL")
+                && session.property("UPGRADINGPRODUCTCODE").is_empty(),
         };
         session.log(&format!("{facts:?}"));
         for (action, value) in plan::action_data(&facts) {
@@ -122,13 +141,52 @@ pub extern "system" fn TaskRegisterRollback(handle: MSIHANDLE) -> u32 {
     })
 }
 
+/// 止めた Morote を更新の後に起動し直す印の場所（`HKLM` の下）。古い版の削除で止めても、新しい版が起動し直せるように残す。
+const INSTALLER_KEY: &str = r"SOFTWARE\Morote\Installer";
+const RESTART_MARK: &str = "RestartMorote";
+
+/// 遅延（導入の終わり）: 導入・更新で止めた Morote を、導入した利用者のタスクで起動し直す（US3-1）。
+/// タスクがなければ起動し直さない（終わりの画面で、スタートメニューから起動するよう案内している）。
+#[unsafe(no_mangle)]
+pub extern "system" fn RestartMorote(handle: MSIHANDLE) -> u32 {
+    run(handle, "RestartMorote", |session| {
+        let data = action_data(session)?;
+        let marked = RegistryStore
+            .get(INSTALLER_KEY, RESTART_MARK)
+            .map_err(|e| e.to_string())?
+            == Some(Value::Dword(1));
+        if !marked {
+            return Ok(());
+        }
+        RegistryStore
+            .delete(INSTALLER_KEY, RESTART_MARK)
+            .map_err(|e| e.to_string())?;
+        let sid = get(&data, "Sid")?;
+        let Some(name) = autostart::task_name(sid) else {
+            return Ok(());
+        };
+        // 起動し直せなくても、導入は成功にする（スタートメニューから起動できる）
+        match autostart::run_task(&name) {
+            Ok(true) => session.log(&format!("Morote を起動し直しました: {name}")),
+            Ok(false) => session.log("自動起動のタスクがないので、Morote を起動し直しません"),
+            Err(e) => session.log(&format!("Morote を起動し直せません: {e}")),
+        }
+        Ok(())
+    })
+}
+
 /// 遅延: 動いている Morote を止める（ファイルを置き換える・消す前。research.md R-05）。
 #[unsafe(no_mangle)]
 pub extern "system" fn StopMorote(handle: MSIHANDLE) -> u32 {
     run(handle, "StopMorote", |session| {
         let data = action_data(session)?;
         let folder = get(&data, "Folder")?;
-        crate::stop::stop(Path::new(folder), &|text| session.log(text));
+        let stopped = crate::stop::stop(Path::new(folder), &|text| session.log(text));
+        if stopped && yes(&data, "Record")? {
+            RegistryStore
+                .set(INSTALLER_KEY, RESTART_MARK, &Value::Dword(1))
+                .map_err(|e| e.to_string())?;
+        }
         Ok(())
     })
 }

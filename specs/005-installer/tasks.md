@@ -32,18 +32,18 @@ description: "インストーラ の作業項目"
 ## Phase 3: User Story 1 - 新しく導入する (P1)
 
 - [x] T010 [US1] crates/morote-msica（`windows-sys` の `Win32_System_ApplicationInstallationAndServicing` と `morote` を依存に足す）: `PrepareData`（`UserSID`・`AUTOSTART`・`UILevel`・導入前の状態・ほかの独自レイアウトの有無）、`LayoutInstall`・`LayoutInstallRollback`、`TaskRegister`・`TaskRegisterRollback`、ログの出力。画面のための `DetectLayout`（ほかの独自レイアウトの名前を `MOROTE_OTHER_LAYOUT` に入れる）も足した
-- [ ] T011 [US1] installer/Morote.wixproj・Package.wxs: 製品、`MajorUpgrade`、ファイル（Program Files の下）、スタートメニュー、カスタムアクションの順序（plan.md の表）
-- [ ] T012 [US1] installer/Ui.wxs: ようこそ、ほかの独自レイアウトの注意、自動起動のチェックボックス（既定でオン）、終わりの画面（サインアウトと IME の案内）
-- [ ] T013 [US1] xtask の `build-msi`: リリースのビルド → `build-kbd` → 版の計算 → `dotnet build`。開発機で導入を試す
+- [x] T011 [US1] installer/Morote.wixproj・Package.wxs: 製品、`MajorUpgrade`、ファイル（Program Files の下）、スタートメニュー、カスタムアクションの順序（plan.md の表）
+- [x] T012 [US1] installer/Ui.wxs: ようこそ、ほかの独自レイアウトの注意、自動起動のチェックボックス（既定でオン）、終わりの画面（サインアウトと IME の案内）。サインアウトが要るかは、実行の後に `CheckSignOut` で調べて案内を選ぶ
+- [x] T013 [US1] xtask の `build-msi`: リリースのビルド → `build-kbd` → 版の計算 → `dotnet build`。開発機で導入を試すのは T021（利用者）
 
 ## Phase 4: User Story 2 - 削除する (P1)
 
 - [x] T014 [US2] crates/morote-msica: `StopMorote`（イベント → ミューテックスを 5 秒待つ → 強制終了）、`LayoutUninstall`、`TaskUnregister`（更新のための削除では動かさない）
-- [ ] T015 [US2] Package.wxs: 導入先のフォルダを丸ごと消す（利用者が置いた `interception.dll` を含む）。終わりの画面に、残したもの（設定・ログ）の場所と Interception のドライバの削除の案内
+- [x] T015 [US2] Package.wxs: 導入先のフォルダを丸ごと消す（利用者が置いた `interception.dll` を含む）。終わりの画面に、残したもの（設定・ログ）の場所と Interception のドライバの削除の案内
 
 ## Phase 5: User Story 3 - 更新する (P2)
 
-- [ ] T016 [US3] `RestartMorote`（止めた Morote がタスクのものなら `schtasks /Run`）、`DowngradeErrorMessage`。更新でタスク・導入前の値を変えないこと
+- [x] T016 [US3] `RestartMorote`（止めた印が `HKLM\SOFTWARE\Morote\Installer` にあり、導入した利用者のタスクがあれば `schtasks /Run`。古い版の削除で止めても印は残る）、`DowngradeErrorMessage`。更新でタスク・導入前の値を変えないこと
 
 ## Phase 6: User Story 4 - 画面なし (P2)
 

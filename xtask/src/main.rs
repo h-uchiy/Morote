@@ -2,6 +2,7 @@
 //!
 //! - `cargo xtask gen-kbd`: 配列表からレイアウト DLL のデータ表と代替文字の一覧を生成する（T031）
 //! - `cargo xtask build-kbd`: 生成してから、レイアウト DLL をビルドする（T033。Windows のみ）
+//! - `cargo xtask build-msi`: リリースのビルドとレイアウト DLL のビルドの後、インストーラ（MSI）を作る（specs/005-installer。Windows のみ）
 //! - `cargo xtask notices`: 第三者のライセンスの表示（THIRD-PARTY-NOTICES.md）を生成する（T067）
 //! - `cargo xtask check-docs`: 生成する文書（docs/substitutes.md、THIRD-PARTY-NOTICES.md）がリポジトリのものと一致するかを確かめる（CI 用）
 
@@ -90,6 +91,7 @@ fn main() -> Result<()> {
     match std::env::args().nth(1).as_deref() {
         Some("gen-kbd") => generate(&root),
         Some("build-kbd") => build_kbd::build(&root),
+        Some("build-msi") => build_msi::build(&root),
         Some("check-docs") => check_docs(&root),
         Some("notices") => {
             let path = notices::notices_path(&root);
@@ -98,7 +100,9 @@ fn main() -> Result<()> {
             Ok(())
         }
         _ => {
-            eprintln!("使い方: cargo xtask <gen-kbd | build-kbd | notices | check-docs>");
+            eprintln!(
+                "使い方: cargo xtask <gen-kbd | build-kbd | build-msi | notices | check-docs>"
+            );
             std::process::exit(2);
         }
     }

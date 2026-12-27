@@ -18,6 +18,8 @@ pub struct Facts {
     pub install_folder: PathBuf,
     /// 導入の前に、本ソフトのレイアウトが導入されていたか（巻き戻しで外すかの判断。research.md R-03）
     pub layout_was_installed: bool,
+    /// 削除（`REMOVE=ALL`）で、更新のための古い版の削除（`UPGRADINGPRODUCTCODE`）ではない
+    pub full_uninstall: bool,
 }
 
 /// 画面なし（`/qn`）か、終わりの画面のない簡易な画面（`/qb`、`/passive`）か。
@@ -44,7 +46,12 @@ pub fn action_data(facts: &Facts) -> Vec<(&'static str, String)> {
     let folder = facts.install_folder.to_string_lossy();
     let sid = facts.user_sid.as_str();
     vec![
-        ("StopMorote", data::build(&[("Folder", &folder)])),
+        // 止めたことを記録し、更新の後に起動し直す（削除のときは記録しない。research.md R-05）
+        (
+            "StopMorote",
+            data::build(&[("Folder", &folder), ("Record", flag(!facts.full_uninstall))]),
+        ),
+        ("RestartMorote", data::build(&[("Sid", sid)])),
         (
             "LayoutInstall",
             data::build(&[
@@ -83,6 +90,7 @@ mod tests {
             ui_level: "5".into(),
             install_folder: PathBuf::from(r"C:\Program Files\Morote\"),
             layout_was_installed: false,
+            full_uninstall: false,
         }
     }
 
@@ -175,6 +183,21 @@ mod tests {
         assert_eq!(
             data_of(&facts(), "StopMorote").get("Folder").unwrap(),
             r"C:\Program Files\Morote\"
+        );
+    }
+
+    /// 導入・更新（古い版の削除を含む）では、止めたことを記録して後で起動し直す。削除では記録しない。
+    #[test]
+    fn stop_records_unless_full_uninstall() {
+        assert_eq!(data_of(&facts(), "StopMorote").get("Record").unwrap(), "1");
+        let removing = Facts {
+            full_uninstall: true,
+            ..facts()
+        };
+        assert_eq!(data_of(&removing, "StopMorote").get("Record").unwrap(), "0");
+        assert_eq!(
+            data_of(&facts(), "RestartMorote").get("Sid").unwrap(),
+            "S-1-5-21-1-2-3-1001"
         );
     }
 }

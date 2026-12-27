@@ -1,0 +1,23 @@
+<!--
+  Morote のインストーラ（specs/005-installer/plan.md）。cargo xtask build-msi から、版と入力のフォルダをプロパティで渡してビルドする。
+  WiX v7 は OSMF の EULA への同意が要る（research.md R-01。利用者が同意した）。
+-->
+<Project Sdk="WixToolset.Sdk/7.0.1">
+  <PropertyGroup>
+    <AcceptEula>wix7</AcceptEula>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <Cultures>ja-JP</Cultures>
+    <!-- xtask が渡す: MsiVersion（R-06）、BinDir（exe と DLL）、StageDir（文書とショートカット） -->
+    <DefineConstants>MsiVersion=$(MsiVersion);BinDir=$(BinDir);StageDir=$(StageDir)</DefineConstants>
+    <!--
+      ICE61: 同じ版への更新を許している（AllowSameVersionUpgrades。同じ版を作り直したときに 2 つ入らないように）。
+      ICE43・ICE57: スタートメニューのショートカットを、Program Files のファイルのコンポーネントに入れている。
+      PC 全体への導入（Scope="perMachine"、ALLUSERS=1）なので、スタートメニューも全員のもので、利用者ごとのデータはない。
+      ICE は ALLUSERS を見ずに利用者ごとの場所とみなす。HKCU の値をキーにすると、導入した利用者のレジストリにごみが残るので使わない。
+    -->
+    <SuppressIces>ICE61;ICE43;ICE57</SuppressIces>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="7.0.1" />
+  </ItemGroup>
+</Project>
