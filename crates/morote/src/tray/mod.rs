@@ -54,6 +54,8 @@ const WM_STATE: u32 = WM_APP + 2;
 const WM_CONVERTER_DONE: u32 = WM_APP + 3;
 /// 設定ファイルに誤りがあった（説明は `CONFIG_ERROR` に入れてある）。
 const WM_CONFIG_ERROR: u32 = WM_APP + 4;
+/// インストーラの停止の要求（`Global\Morote.Stop`。specs/005-installer/research.md R-05）。
+const WM_INSTALLER_STOP: u32 = WM_APP + 5;
 
 /// 通知領域のアイコンの番号（このウィンドウの中で 1 つ）。
 const ICON_ID: u32 = 1;
@@ -298,6 +300,13 @@ fn run_tray(prepared: Prepared) -> u8 {
         reason: None,
         taskbar_created,
         icon_added: false,
+    };
+    let _installer_stop = {
+        let hwnd = hwnd as isize;
+        // SAFETY: メッセージを置くだけ（ウィンドウがなくなっていれば何もしない）。
+        resident::listen_installer_stop(move || unsafe {
+            PostMessageW(hwnd as HWND, WM_INSTALLER_STOP, 0, 0);
+        })
     };
     tray.add_icon();
     if let Some(notice) = &notice {
@@ -544,6 +553,10 @@ fn handle_message(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESU
             on_converter_done(hwnd);
             0
         }
+        WM_INSTALLER_STOP => {
+            begin_exit(hwnd);
+            0
+        }
         WM_CONFIG_ERROR => {
             let detail = CONFIG_ERROR.lock().ok().and_then(|mut p| p.take());
             if let Some(detail) = detail {
@@ -664,6 +677,11 @@ fn show_menu(hwnd: HWND, x: i32, y: i32) {
 /// 「終了」: 停止の印を立てる。変換のスレッドが送ったキーを解放して戻ったら、`WM_CONVERTER_DONE` で終わる。
 fn request_exit(hwnd: HWND) {
     tracing::info!("メニューの「終了」で終わります");
+    begin_exit(hwnd);
+}
+
+/// 停止の印を立て、戻らないときのためのタイマーを置く（「終了」とインストーラの停止の要求で共通）。
+fn begin_exit(hwnd: HWND) {
     STOP.store(true, Ordering::SeqCst);
     // SAFETY: 戻らないときのためのタイマー。
     unsafe { SetTimer(hwnd, EXIT_TIMER, EXIT_TIMEOUT_MS, None) };

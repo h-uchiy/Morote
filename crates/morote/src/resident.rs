@@ -21,7 +21,9 @@ use crate::backend::{
     Command, ExitReason, InputBackend, NoObserver, OpenError, RunContext, StateObserver,
 };
 use crate::hook::HookBackend;
-use crate::instance::{self, CONVERTER_MUTEX, InstanceError, InstanceGuard};
+use crate::instance::{
+    self, CONVERTER_MUTEX, InstanceError, InstanceGuard, STOP_EVENT, StopListener,
+};
 use crate::interception::{InterceptionBackend, default_library_path};
 use crate::layout_install::{RegistryStore, is_admin, layout_is_loaded, registry_points_to_us};
 use crate::logging::{self, LogTrace};
@@ -113,7 +115,21 @@ impl Prepared {
 pub const NOT_ELEVATED_NOTICE: &str = "管理者として動いていないため、管理者として実行中のアプリには変換が効きません。\
      効かせるには、Morote を管理者として起動してください（導入手順の「管理者として起動する」）";
 
-/// 停止の要求（Ctrl+C など）。
+/// インストーラの停止の要求（`Global\Morote.Stop`）を待つ（specs/005-installer/research.md R-05）。
+/// 待てなくても変換は続ける（インストーラは、止まらない Morote を強制的に終わらせる）。
+pub fn listen_installer_stop(on_stop: impl FnOnce() + Send + 'static) -> Option<StopListener> {
+    match instance::listen_stop(STOP_EVENT, on_stop) {
+        Ok(listener) => Some(listener),
+        Err(e) => {
+            tracing::warn!(
+                "インストーラの停止の要求を待てません（{e:?}）。インストーラで更新・削除するときは、Morote を終了してください"
+            );
+            None
+        }
+    }
+}
+
+/// 停止の要求（Ctrl+C、インストーラなど）。
 static STOP: AtomicBool = AtomicBool::new(false);
 /// イベントループが戻り、フィルタを外し終えた。
 static FINISHED: AtomicBool = AtomicBool::new(false);
@@ -340,6 +356,7 @@ fn run_console(config_path: Option<PathBuf>, logs: Option<&std::path::Path>) -> 
     if unsafe { SetConsoleCtrlHandler(Some(on_console_control), 1) } == 0 {
         tracing::warn!("Ctrl+C の処理を設定できませんでした");
     }
+    let _installer_stop = listen_installer_stop(|| STOP.store(true, Ordering::SeqCst));
     let toggle = prepared
         .config
         .toggle

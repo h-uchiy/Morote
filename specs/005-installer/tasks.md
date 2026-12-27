@@ -26,7 +26,7 @@ description: "インストーラ の作業項目"
 - [x] T005 [P] crates/morote/src/autostart.rs にタスクの XML の生成のテストを書く（SID、`InteractiveToken`、`HighestAvailable`、ログオン時のトリガー、電源の条件と時間の上限なし、パスの XML のエスケープ）→ 実装する
 - [x] T006 [P] crates/morote/src/layout_install.rs に「変えたか（サインアウトが要るか）」の判断のテストを書く（DLL が同じでレジストリが本ソフトを指す → 変えない。どちらかが違う → 変える）→ `install` が結果を返すようにし、CLI の案内を「すでに導入済み」に分ける
 - [x] T007 [P] crates/morote-msica に `CustomActionData` の組み立てと解析のテストを書く（値の区切りとエスケープ、欠けた値）→ 実装する
-- [ ] T008 crates/morote/src/instance.rs・resident.rs: 停止のイベント `Global\Morote.Stop`（管理者とシステムだけが立てられる権限）を作り、待つスレッドで `STOP` を立てる。手動の確認: イベントを立てると、押したままのキーを解放して終わる
+- [x] T008 crates/morote/src/instance.rs・resident.rs: 停止のイベント `Global\Morote.Stop`（管理者とシステムだけが立てられる権限）を作り、待つスレッドで `STOP` を立てる。手動の確認: イベントを立てると、押したままのキーを解放して終わる（手動の確認は、quickstart.md のシナリオ 5 の「Morote が止まり」で T021 に行う）
 - [x] T009 crates/morote/src/resident.rs の「再起動してください」の案内を「サインアウトしてサインインし直すか、再起動してください」に改め、テストを直す（research.md R-07）
 
 ## Phase 3: User Story 1 - 新しく導入する (P1)
