@@ -17,17 +17,17 @@ description: "インストーラ の作業項目"
 ## Phase 1: Setup
 
 - [x] T001 サインアウトで足りるかの spike（research.md R-07）。結果: 足りる（2026-12-27、利用者）
-- [ ] T002 WiX v7（`WixToolset.Sdk`）を開発機で使えるようにし、OSMF の EULA への同意の方法を確かめて research.md R-01 に書く
+- [x] T002 WiX v7（`WixToolset.Sdk`）を開発機で使えるようにし、OSMF の EULA への同意の方法を確かめて research.md R-01 に書く
 - [ ] T003 crates/morote-msica（`cdylib`）を作り、ワークスペースに足す。`windows-sys` に MSI の API の機能を足す
 
 ## Phase 2: Foundational（純粋な関数と常駐部）
 
 - [ ] T004 [P] xtask/src/build_msi.rs に MSI の版の変換のテストを書く（research.md R-06 の例、範囲外の版は誤り）→ 実装する
 - [ ] T005 [P] crates/morote/src/autostart.rs にタスクの XML の生成のテストを書く（SID、`InteractiveToken`、`HighestAvailable`、ログオン時のトリガー、電源の条件と時間の上限なし、パスの XML のエスケープ）→ 実装する
-- [ ] T006 [P] crates/morote/src/layout_install.rs に「変えたか（サインアウトが要るか）」の判断のテストを書く（DLL が同じでレジストリが本ソフトを指す → 変えない。どちらかが違う → 変える）→ `install` が結果を返すようにし、CLI の案内を「すでに導入済み」に分ける
+- [x] T006 [P] crates/morote/src/layout_install.rs に「変えたか（サインアウトが要るか）」の判断のテストを書く（DLL が同じでレジストリが本ソフトを指す → 変えない。どちらかが違う → 変える）→ `install` が結果を返すようにし、CLI の案内を「すでに導入済み」に分ける
 - [ ] T007 [P] crates/morote-msica に `CustomActionData` の組み立てと解析のテストを書く（値の区切りとエスケープ、欠けた値）→ 実装する
 - [ ] T008 crates/morote/src/instance.rs・resident.rs: 停止のイベント `Global\Morote.Stop`（管理者とシステムだけが立てられる権限）を作り、待つスレッドで `STOP` を立てる。手動の確認: イベントを立てると、押したままのキーを解放して終わる
-- [ ] T009 crates/morote/src/resident.rs の「再起動してください」の案内を「サインアウトしてサインインし直すか、再起動してください」に改め、テストを直す（research.md R-07）
+- [x] T009 crates/morote/src/resident.rs の「再起動してください」の案内を「サインアウトしてサインインし直すか、再起動してください」に改め、テストを直す（research.md R-07）
 
 ## Phase 3: User Story 1 - 新しく導入する (P1)
 

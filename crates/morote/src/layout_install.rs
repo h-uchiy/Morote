@@ -112,7 +112,9 @@ impl fmt::Display for InstallError {
 impl std::error::Error for InstallError {}
 
 /// 導入でレジストリを変える。元の値はまだ保存していなければ保存する（すでに導入済みなら上書きしない）。
-pub fn plan_install(store: &mut impl Store) -> Result<(), InstallError> {
+/// レイアウトの値を 1 つでも変えたら `true`（すでに同じ値なら何も書かず `false`。サインアウトが要るかの判断に使う。
+/// specs/005-installer の research.md R-03）。
+pub fn plan_install(store: &mut impl Store) -> Result<bool, InstallError> {
     let saved = store.get(SAVE_KEY, SAVED_MARK)? == Some(Value::Dword(1));
     if !saved {
         for (name, _, save_as) in layout_values() {
@@ -128,10 +130,31 @@ pub fn plan_install(store: &mut impl Store) -> Result<(), InstallError> {
         }
         store.set(SAVE_KEY, SAVED_MARK, &Value::Dword(1))?;
     }
+    let mut changed = false;
     for (name, value, _) in layout_values() {
-        store.set(LAYOUT_KEY, name, &value)?;
+        if store.get(LAYOUT_KEY, name)?.as_ref() != Some(&value) {
+            store.set(LAYOUT_KEY, name, &value)?;
+            changed = true;
+        }
     }
-    Ok(())
+    Ok(changed)
+}
+
+/// 2 つのファイルの中身が同じか。どちらかを読めなければ `false`。
+pub fn same_contents(a: &Path, b: &Path) -> bool {
+    match (std::fs::read(a), std::fs::read(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
+/// 導入の結果。
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Installed {
+    /// 置いた DLL の場所
+    pub path: PathBuf,
+    /// DLL かレジストリを変えた（サインアウトしてサインインし直すと有効になる）。`false` ならすでに導入済みで、何も変えていない
+    pub changed: bool,
 }
 
 /// 削除でレジストリを元に戻す。導入されていなければ何もせず `false` を返す。
@@ -215,7 +238,9 @@ pub fn cancel_pending_delete(entries: &[String], target: &Path) -> Option<Vec<St
 }
 
 #[cfg(windows)]
-pub use windows_impl::{RegistryStore, install, is_admin, layout_is_loaded, uninstall};
+pub use windows_impl::{
+    RegistryStore, install, install_from, is_admin, layout_is_loaded, system_dll_path, uninstall,
+};
 
 #[cfg(windows)]
 mod windows_impl {
@@ -538,18 +563,32 @@ mod windows_impl {
         }
     }
 
-    /// 導入する（`morote layout install`）。
-    pub fn install() -> Result<PathBuf, InstallError> {
+    /// 導入する（`morote layout install`）。DLL は実行ファイルと同じフォルダのもの。
+    pub fn install() -> Result<Installed, InstallError> {
         if !is_admin() {
             return Err(InstallError::NotAdmin);
         }
-        let source = source_dll()?;
+        install_from(&source_dll()?)
+    }
+
+    /// `source` の DLL で導入する（インストーラのカスタムアクションからも使う。管理者かシステムの権限で呼ぶ）。
+    /// System32 の DLL が同じ中身なら置き直さない。
+    pub fn install_from(source: &Path) -> Result<Installed, InstallError> {
+        if !source.exists() {
+            return Err(InstallError::DllNotFound(source.to_path_buf()));
+        }
         let target = system_dll_path();
-        place_dll(&source, &target)?;
+        let dll_changed = !same_contents(source, &target);
+        if dll_changed {
+            place_dll(source, &target)?;
+        }
         // 削除した後、再起動する前に導入し直したときは、削除の予約を取り消す
         cancel_delete_on_reboot(&target)?;
-        plan_install(&mut RegistryStore)?;
-        Ok(target)
+        let registry_changed = plan_install(&mut RegistryStore)?;
+        Ok(Installed {
+            path: target,
+            changed: dll_changed || registry_changed,
+        })
     }
 
     /// 削除する（`morote layout uninstall`）。導入されていなければ何もせず `false`。
@@ -707,6 +746,34 @@ mod tests {
         plan_install(&mut store).unwrap();
         plan_uninstall(&mut store).unwrap();
         assert_eq!(store.layout(), before);
+    }
+
+    #[test]
+    /// 導入でレジストリを変えたかを返す。2 回目（同じ値）は変えない（specs/005-installer の research.md R-03）。
+    fn install_reports_whether_registry_changed() {
+        let mut store = FakeStore::standard();
+        assert!(plan_install(&mut store).unwrap());
+        assert!(!plan_install(&mut store).unwrap());
+        // 1 つでも値が違えば、変える
+        store.put(LAYOUT_KEY, "OverrideKeyboardType", Value::Dword(4));
+        assert!(plan_install(&mut store).unwrap());
+        assert!(!plan_install(&mut store).unwrap());
+    }
+
+    #[test]
+    /// 中身が同じファイルは置き直さない。違えば（大きさが同じでも）置き直す。ないときも置く。
+    fn same_contents_detects_identical_files() {
+        let dir = std::env::temp_dir().join(format!("morote-test-same-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b, c) = (dir.join("a"), dir.join("b"), dir.join("c"));
+        std::fs::write(&a, b"abcd").unwrap();
+        std::fs::write(&b, b"abcd").unwrap();
+        std::fs::write(&c, b"abce").unwrap();
+        assert!(same_contents(&a, &b));
+        assert!(!same_contents(&a, &c));
+        assert!(!same_contents(&a, &dir.join("none")));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

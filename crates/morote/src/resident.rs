@@ -135,7 +135,7 @@ unsafe extern "system" fn on_console_control(_kind: u32) -> windows_sys::core::B
 
 /// 独自レイアウトが有効か（R-05 の検出）。有効でなければ案内を返す。
 ///
-/// レジストリ（導入したか）と、読み込まれているレイアウトの組で判断する。どちらかが食い違うのは、導入・削除の後にまだ再起動していないとき。
+/// レジストリ（導入したか）と、読み込まれているレイアウトの組で判断する。どちらかが食い違うのは、導入・削除の後にまだサインアウト（か再起動）していないとき。
 fn check_layout() -> Result<(), String> {
     let registry = registry_points_to_us(&RegistryStore).map_err(|e| e.to_string())?;
     layout_guidance(registry, layout_is_loaded())
@@ -145,9 +145,9 @@ fn check_layout() -> Result<(), String> {
 fn layout_guidance(registered: bool, loaded: bool) -> Result<(), String> {
     match (registered, loaded) {
         (true, true) => Ok(()),
-        (true, false) => Err("独自レイアウトは導入済みですが、まだ読み込まれていません。Windows を再起動してください".into()),
-        (false, true) => Err("独自レイアウトは削除済みです。Windows を再起動すると元のレイアウトに戻ります。使い続けるには、管理者として morote layout install を実行し、Windows を再起動してください".into()),
-        (false, false) => Err("独自レイアウトが導入されていません。管理者として morote layout install を実行し、Windows を再起動してください".into()),
+        (true, false) => Err("独自レイアウトは導入済みですが、まだ読み込まれていません。サインアウトしてサインインし直すか、Windows を再起動してください".into()),
+        (false, true) => Err("独自レイアウトは削除済みです。サインアウトしてサインインし直すか、Windows を再起動すると元のレイアウトに戻ります。使い続けるには、Morote を導入し直してください".into()),
+        (false, false) => Err("独自レイアウトが導入されていません。Morote のインストーラで導入し直すか、管理者として morote layout install を実行してから、サインアウトしてサインインし直してください".into()),
     }
 }
 
@@ -389,11 +389,17 @@ mod tests {
     }
 
     #[test]
-    /// 導入・削除の後に再起動していなければ「再起動」を案内する（contracts/cli.md の終了コード 4）。
+    /// 導入・削除の後にサインアウトしていなければ「サインアウトか再起動」を案内する（contracts/cli.md の終了コード 4）。
     fn layout_guidance_asks_for_restart_when_registry_and_loaded_differ() {
         assert!(layout_guidance(true, true).is_ok());
-        assert!(layout_guidance(true, false).unwrap_err().contains("再起動"));
-        assert!(layout_guidance(false, true).unwrap_err().contains("再起動"));
+        // サインアウトで足りる（specs/005-installer の research.md R-07）。再起動でもよい
+        for message in [
+            layout_guidance(true, false).unwrap_err(),
+            layout_guidance(false, true).unwrap_err(),
+        ] {
+            assert!(message.contains("サインアウト"), "{message}");
+            assert!(message.contains("再起動"), "{message}");
+        }
         assert!(
             layout_guidance(false, false)
                 .unwrap_err()

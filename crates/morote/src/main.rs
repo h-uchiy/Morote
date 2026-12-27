@@ -69,10 +69,17 @@ mod cli {
     fn layout(action: LayoutAction) -> ExitCode {
         match action {
             LayoutAction::Install => match layout_install::install() {
-                Ok(path) => {
+                Ok(installed) if installed.changed => {
                     println!(
-                        "導入しました（{}）。Windows を再起動すると有効になります",
-                        path.display()
+                        "導入しました（{}）。サインアウトしてサインインし直すか、Windows を再起動すると有効になります",
+                        installed.path.display()
+                    );
+                    ExitCode::from(exit::OK)
+                }
+                Ok(installed) => {
+                    println!(
+                        "すでに導入済みです（{}）。何も変えていません",
+                        installed.path.display()
                     );
                     ExitCode::from(exit::OK)
                 }
@@ -80,7 +87,9 @@ mod cli {
             },
             LayoutAction::Uninstall => match layout_install::uninstall() {
                 Ok(true) => {
-                    println!("削除しました。Windows を再起動すると元のレイアウトに戻ります");
+                    println!(
+                        "削除しました。サインアウトしてサインインし直すか、Windows を再起動すると元のレイアウトに戻ります"
+                    );
                     ExitCode::from(exit::OK)
                 }
                 Ok(false) => {
