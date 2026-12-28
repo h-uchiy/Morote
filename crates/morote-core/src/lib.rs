@@ -14,3 +14,4 @@ pub mod key;
 pub mod layout;
 pub mod session;
 pub mod trace;
+pub mod version;

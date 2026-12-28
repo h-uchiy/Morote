@@ -273,6 +273,7 @@ dependencies = [
 name = "morote"
 version = "0.1.0-alpha.7"
 dependencies = [
+ "cc",
  "clap",
  "morote-core",
  "notify",

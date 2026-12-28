@@ -28,6 +28,15 @@ Windows Installer の版（`ProductVersion`）は `major.minor.build` の 3 つ�
 
 - n は 1〜299、patch は 64 まで、major と minor は 255 まで（それを超える版では `build-msi` が失敗する）。
 - この変換で、Cargo の版の順と MSI の版の順が一致する。更新は `MajorUpgrade`（版ごとに ProductCode を変え、UpgradeCode は固定）。
+- アプリの一覧に出る版は MSI の版なので、Cargo の版はコメント（`ARPCOMMENTS`、例: `版 0.1.0-alpha.7`）に出す。
+
+### ファイルの版
+
+`morote.exe` と `morotew.exe` には、ビルドのときに版の情報（`VERSIONINFO`）を埋め込む（`crates/morote/build.rs`）。
+
+- ファイルの版の数（`FILEVERSION`、`PRODUCTVERSION`）は、MSI の版と同じ変換の `major.minor.build.0`（例: `0.1.7.0`）。
+- 文字の版（`FileVersion`、`ProductVersion`）は Cargo の版そのもの（例: `0.1.0-alpha.7`）。プレリリースでは `VS_FF_PRERELEASE` を立てる。
+- レイアウト DLL（`kbdmorote.dll`）の版も同じ変換の数で作る（`cargo xtask gen-kbd` が書く `version.h`）。
 
 ### レイアウト DLL の変更
 

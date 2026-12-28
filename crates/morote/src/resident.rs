@@ -109,6 +109,25 @@ impl Prepared {
     pub fn notice(&self) -> Option<&str> {
         self.notice.as_deref()
     }
+
+    /// 入力の方式の名前（「バージョン情報」に出す）。
+    pub fn backend_name(&self) -> &'static str {
+        self.backend.name()
+    }
+}
+
+/// 「バージョン情報」の文（アイコン版のメニュー）。版、入力の方式、管理者として動いているか、配布元と使用許諾を書く。
+pub fn about_text(version: &str, backend: &str, admin: bool) -> String {
+    let admin = if admin { "はい" } else { "いいえ" };
+    format!(
+        "Morote {version}\n\
+         NICOLA 配列（親指シフト）のキー入力変換\n\n\
+         入力の方式: {backend}\n\
+         管理者として実行: {admin}\n\n\
+         {repo}\n\
+         MIT License",
+        repo = env!("CARGO_PKG_REPOSITORY"),
+    )
 }
 
 /// キーボードフックの方式で、管理者として動いていないときの案内（specs/004-keyboard-hook の FR-007）。
@@ -387,6 +406,20 @@ fn kind_of(e: &OpenError) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    /// 「バージョン情報」には、版、入力の方式、管理者かどうか、配布元、使用許諾が並ぶ。
+    fn about_text_lists_version_and_environment() {
+        let text = about_text("0.1.0-alpha.7", "キーボードフック", true);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines[0], "Morote 0.1.0-alpha.7");
+        assert!(lines.contains(&"入力の方式: キーボードフック"));
+        assert!(lines.contains(&"管理者として実行: はい"));
+        assert!(lines.contains(&"https://github.com/h-uchiy/Morote"));
+        assert!(lines.contains(&"MIT License"));
+        let text = about_text("1.0.0", "Interception", false);
+        assert!(text.contains("管理者として実行: いいえ"));
+    }
 
     #[test]
     /// 起動の失敗の種類ごとの終了コード（specs/002-tray-resident/data-model.md §4）。

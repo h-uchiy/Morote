@@ -7,8 +7,8 @@
     <AcceptEula>wix7</AcceptEula>
     <InstallerPlatform>x64</InstallerPlatform>
     <Cultures>ja-JP</Cultures>
-    <!-- xtask が渡す: MsiVersion（R-06）、BinDir（exe と DLL）、StageDir（文書とショートカット） -->
-    <DefineConstants>MsiVersion=$(MsiVersion);BinDir=$(BinDir);StageDir=$(StageDir)</DefineConstants>
+    <!-- xtask が渡す: MsiVersion（R-06）、AppVersion（Cargo の版）、BinDir（exe と DLL）、StageDir（文書とショートカット） -->
+    <DefineConstants>MsiVersion=$(MsiVersion);AppVersion=$(AppVersion);BinDir=$(BinDir);StageDir=$(StageDir)</DefineConstants>
     <!--
       ICE61: 同じ版への更新を許している（AllowSameVersionUpgrades。同じ版を作り直したときに 2 つ入らないように）。
       ICE43・ICE57: スタートメニューのショートカットを、Program Files のファイルのコンポーネントに入れている。

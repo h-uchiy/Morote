@@ -44,21 +44,20 @@ pub(crate) fn generate(root: &Path) -> Result<()> {
         &generated.join("kbd_tables.h"),
         &gen_kbd::kbd_tables(layout)?,
     )?;
-    write(&generated.join("version.h"), &version_h())?;
+    write(&generated.join("version.h"), &version_h()?)?;
     write(&substitutes_path(root), &gen_kbd::substitutes_md(layout))?;
     println!("生成しました: {}", generated.display());
     Ok(())
 }
 
-/// リソースのバージョン（ワークスペースの版から作る）。
-fn version_h() -> String {
+/// リソースのバージョン（ワークスペースの版から作る）。数の版は MSI と同じ形（`morote_core::version`）。
+fn version_h() -> Result<String> {
     let version = env!("CARGO_PKG_VERSION");
-    let mut parts: Vec<&str> = version.split(['.', '-']).take(3).collect();
-    parts.resize(3, "0");
-    format!(
-        "/* 生成物（cargo xtask gen-kbd）。手で編集しない。 */\n#define MOROTE_VERSION_COMMA {},0\n#define MOROTE_VERSION_STR \"{version}\\0\"\n",
-        parts.join(",")
-    )
+    let n = morote_core::version::numeric_version(version)?;
+    Ok(format!(
+        "/* 生成物（cargo xtask gen-kbd）。手で編集しない。 */\n#define MOROTE_VERSION_COMMA {},{},{},0\n#define MOROTE_VERSION_STR \"{version}\\0\"\n",
+        n.major, n.minor, n.build
+    ))
 }
 
 fn check_docs(root: &Path) -> Result<()> {

@@ -34,12 +34,13 @@ use windows_sys::Win32::UI::Shell::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CW_USEDEFAULT, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon,
     DestroyMenu, DestroyWindow, DispatchMessageW, ENDSESSION_CLOSEAPP, GetMessageW, HICON,
-    KillTimer, MB_ICONERROR, MB_ICONWARNING, MB_OK, MB_SETFOREGROUND, MB_TOPMOST, MESSAGEBOX_STYLE,
-    MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, MessageBoxW, PostMessageW, PostQuitMessage,
-    RegisterClassExW, RegisterWindowMessageW, SM_CXSMICON, SW_SHOWNORMAL, SetForegroundWindow,
-    SetTimer, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx, TranslateMessage, WM_APP,
-    WM_CONTEXTMENU, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ENDSESSION, WM_NULL,
-    WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSEXW, WS_OVERLAPPEDWINDOW,
+    KillTimer, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK, MB_SETFOREGROUND,
+    MB_TOPMOST, MESSAGEBOX_STYLE, MF_GRAYED, MF_SEPARATOR, MF_STRING, MSG, MessageBoxW,
+    PostMessageW, PostQuitMessage, RegisterClassExW, RegisterWindowMessageW, SM_CXSMICON,
+    SW_SHOWNORMAL, SetForegroundWindow, SetTimer, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx,
+    TranslateMessage, WM_APP, WM_CONTEXTMENU, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED,
+    WM_ENDSESSION, WM_NULL, WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSEXW,
+    WS_OVERLAPPEDWINDOW,
 };
 
 use crate::backend::{Command, ExitReason, StateObserver};
@@ -64,6 +65,7 @@ const ID_TOGGLE: usize = 1;
 const ID_OPEN_CONFIG: usize = 2;
 const ID_OPEN_LOGS: usize = 3;
 const ID_EXIT: usize = 4;
+const ID_ABOUT: usize = 5;
 /// 「終了」の後、変換のスレッドが戻るのを待つ上限のタイマー。
 const EXIT_TIMER: usize = 1;
 const EXIT_TIMEOUT_MS: u32 = 3000;
@@ -100,6 +102,8 @@ struct Tray {
     icon_added: bool,
     /// アイコンを登録し直した回数（登録できたら 0 に戻す）。
     icon_retries: u32,
+    /// 入力の方式の名前（「バージョン情報」に出す）。
+    backend: &'static str,
 }
 
 /// 状態ごとのアイコン（画面の拡大率に合わせた大きさ）。
@@ -264,6 +268,7 @@ fn run_tray(prepared: Prepared) -> u8 {
         return exit::UNEXPECTED;
     };
     let notice = prepared.notice().map(str::to_owned);
+    let backend = prepared.backend_name();
     let (commands, receiver) = channel::<Command>();
     let observer = WindowObserver {
         hwnd: hwnd as isize,
@@ -308,6 +313,7 @@ fn run_tray(prepared: Prepared) -> u8 {
         taskbar_created,
         icon_added: false,
         icon_retries: 0,
+        backend,
     };
     let _installer_stop = {
         let hwnd = hwnd as isize;
@@ -674,6 +680,7 @@ fn show_menu(hwnd: HWND, x: i32, y: i32) {
         (MF_SEPARATOR, 0, ""),
         (MF_STRING, ID_OPEN_CONFIG, "設定ファイルを開く"),
         (MF_STRING, ID_OPEN_LOGS, "ログのフォルダを開く"),
+        (MF_STRING, ID_ABOUT, "バージョン情報"),
         (MF_SEPARATOR, 0, ""),
         (MF_STRING, ID_EXIT, "終了"),
     ];
@@ -714,9 +721,23 @@ fn show_menu(hwnd: HWND, x: i32, y: i32) {
         }
         ID_OPEN_CONFIG => open_config(hwnd),
         ID_OPEN_LOGS => open_logs(hwnd),
+        ID_ABOUT => show_about(),
         ID_EXIT => request_exit(hwnd),
         _ => {}
     }
+}
+
+/// 「バージョン情報」: 版などをメッセージボックスで見せる（画面の状態は借りたままにしない）。
+fn show_about() {
+    let Some(backend) = with_tray(|t| t.backend) else {
+        return;
+    };
+    let text = resident::about_text(
+        env!("CARGO_PKG_VERSION"),
+        backend,
+        crate::layout_install::is_admin(),
+    );
+    message_box(&text, MB_ICONINFORMATION);
 }
 
 /// 「終了」: 停止の印を立てる。変換のスレッドが送ったキーを解放して戻ったら、`WM_CONVERTER_DONE` で終わる。

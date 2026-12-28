@@ -16,6 +16,8 @@
 
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/h-uchiy/Morote" />
+    <!-- アプリの一覧の版は MSI の版（0.1.7 など）なので、Cargo の版をコメントに出す -->
+    <Property Id="ARPCOMMENTS" Value="版 $(AppVersion)" />
     <!-- 導入した利用者のログオン時に、管理者として起動する（contracts/msi.md。画面ではチェックボックス） -->
     <Property Id="AUTOSTART" Value="1" Secure="yes" />
 
