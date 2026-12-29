@@ -23,7 +23,7 @@
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="Morote">
-        <Component Id="MoroteExe"><File Source="$(BinDir)\morote.exe" /></Component>
+        <!-- コンソール版（morote.exe）は入れない。調べるときは zip 版を使う -->
         <Component Id="MorotewExe">
           <File Id="MorotewExe" Source="$(BinDir)\morotew.exe" KeyPath="yes">
             <Shortcut Id="MoroteShortcut" Directory="ProgramMenuFolder" Name="Morote" Description="NICOLA 親指シフトで入力する"
@@ -53,7 +53,6 @@
     <StandardDirectory Id="ProgramMenuFolder" />
 
     <Feature Id="Main" Title="Morote">
-      <ComponentRef Id="MoroteExe" />
       <ComponentRef Id="MorotewExe" />
       <ComponentRef Id="LayoutDll" />
       <ComponentRef Id="Readme" />

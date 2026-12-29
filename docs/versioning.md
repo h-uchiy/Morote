@@ -61,7 +61,7 @@ MSI は手元でも `cargo xtask build-msi` で作れる（.NET SDK と、WiX �
 同意は `installer/Morote.wixproj` の `AcceptEula` に書いてある）。できるのは `target/msi/morote-<版>-windows-x64.msi`。
 手元の PC で導入を試すと、独自のレイアウトと自動起動のタスクが入る（削除で戻る）。
 
-MSI の中身は zip と同じファイル（`導入手順.md` を含む）と、スタートメニューの項目（「Morote」と「Morote の導入手順」）。カスタムアクションの DLL（`morote_msica.dll`）は MSI の中だけにあり、導入されない。
+MSI の中身は zip と同じファイル（`導入手順.md` を含む）からコンソール版の `morote.exe` を除いたものと、スタートメニューの項目（「Morote」と「Morote の導入手順」）。カスタムアクションの DLL（`morote_msica.dll`）は MSI の中だけにあり、導入されない。
 
 zip の中身: `morote.exe`（CLI）、`morotew.exe`（通知領域のアイコン版）、`kbdmorote.dll`、`導入手順.md`（[install.md](install.md)）、`README.md`、`LICENSE`、`THIRD-PARTY-NOTICES.md`。
 依存のクレートを変えたら `cargo xtask notices` で `THIRD-PARTY-NOTICES.md` を作り直す（CI の `cargo xtask check-docs` が食い違いを見つける）。

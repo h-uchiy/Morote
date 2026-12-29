@@ -58,9 +58,10 @@ Write-Host "導入前: $before"
 # 1. 導入
 $code = Invoke-Msi 'install' @('/i', "`"$Msi`"")
 Check '導入の終了コードが 3010（サインアウトが要る）' ($code -eq 3010)
-foreach ($f in 'morote.exe', 'morotew.exe', 'kbdmorote.dll', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', '導入手順.md') {
+foreach ($f in 'morotew.exe', 'kbdmorote.dll', 'README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', '導入手順.md') {
     Check "$f がある" (Test-Path (Join-Path $folder $f))
 }
+Check 'コンソール版（morote.exe）は入らない' (-not (Test-Path (Join-Path $folder 'morote.exe')))
 Check 'System32 にレイアウト DLL がある' (Test-Path (Join-Path $env:SystemRoot 'System32\kbdmorote.dll'))
 Check 'LayerDriver JPN が kbdmorote.dll' ((Get-ItemProperty $layoutKey).'LayerDriver JPN' -eq 'kbdmorote.dll')
 Check "自動起動のタスク $task がある" (Test-Task)

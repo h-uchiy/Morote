@@ -69,7 +69,8 @@ installer/
 └── Ui.wxs              # 画面（自動起動のチェックボックス、ほかのレイアウトの注意、終わりの案内。R-08）
 ```
 
-- 導入先: `[ProgramFiles64Folder]Morote\`（`morote.exe`、`morotew.exe`、`kbdmorote.dll`、`morote_msica.dll` は MSI の中だけ、文書 4 つ）。
+- 導入先: `[ProgramFiles64Folder]Morote\`（`morotew.exe`、`kbdmorote.dll`、`morote_msica.dll` は MSI の中だけ、文書 4 つ）。
+- コンソール版の `morote.exe` は入れない（常駐させるとコンソールを占めるので、ふだん使う人はいない。調べるときは zip 版を使う）。v0.1.0-alpha.7 の次の版から。
 - スタートメニュー: 「Morote」（`morotew.exe`）と「Morote の導入手順」。
 - `xtask build-msi`: リリースのビルド → `build-kbd` → MSI の版を計算 → `dotnet build installer/Morote.wixproj`。
 

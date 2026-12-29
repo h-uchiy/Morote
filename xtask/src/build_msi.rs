@@ -56,7 +56,8 @@ pub fn build(root: &Path) -> Result<()> {
         std::fs::create_dir_all(dir)?;
     }
     let release = target.join("release");
-    for name in ["morote.exe", "morotew.exe", "morote_msica.dll"] {
+    // コンソール版（morote.exe）は入れない（zip 版だけに入れる）
+    for name in ["morotew.exe", "morote_msica.dll"] {
         copy(&release.join(name), &bin.join(name))?;
     }
     copy(
