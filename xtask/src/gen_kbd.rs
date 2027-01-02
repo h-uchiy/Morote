@@ -419,7 +419,7 @@ mod tests {
     }
 
     #[test]
-    /// 文字キーの行: C01（A）は英数 a / A、かなは通常面「う」→「ｳ」、左「を」→「ｦ」、右は何もない。
+    /// 文字キーの行: C01（A）は英数 a / A、かなは通常面「う」→「ｳ」、左「を」→「ｦ」、右「ゔ」→「ｳ」（濁点は続けて送る）。
     fn char_key_row_for_c01() {
         use column::*;
         let vks = char_key_vks().unwrap();
@@ -430,7 +430,7 @@ mod tests {
         assert_eq!(row[usize::from(KANA)], 'ｳ' as u16);
         assert_eq!(row[usize::from(KANA_SHIFT)], 'ｳ' as u16);
         assert_eq!(row[usize::from(KANA_LEFT)], 'ｦ' as u16);
-        assert_eq!(row[usize::from(KANA_RIGHT)], NONE);
+        assert_eq!(row[usize::from(KANA_RIGHT)], 'ｳ' as u16);
         assert_eq!(row[usize::from(KANA_MARK)], NONE);
     }
 }

@@ -86,6 +86,21 @@ fn voiced_kana_appends_mark_key() {
             release(d)
         ]
     );
+    // C01 右 =「ゔ」（ｳ と濁点）
+    assert_eq!(
+        encode(stroke(key("C01"), right, KeyAction::Press)),
+        [
+            press(r),
+            press(key("C01")),
+            release(r),
+            press(shift),
+            press(m),
+            press(d),
+            release(m),
+            release(shift),
+            release(d)
+        ]
+    );
     // B06 左 =「ぷ」
     assert_eq!(
         encode(stroke(key("B06"), left, KeyAction::Press)),
